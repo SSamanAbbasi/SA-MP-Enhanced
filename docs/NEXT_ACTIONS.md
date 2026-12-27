@@ -1,6 +1,39 @@
 # Next actions
 
-1. Obtain a legally supplied unmodified GTA San Andreas 1.0 US executable and the original SA-MP 0.3.7-R5-1 launcher and DLL. Record exact provenance and approved hashes privately.
-2. Once originals pass verification, test how the original launcher handles a connection to an authorized local server. Record startup arguments and results against the exact revision.
-3. Independently validate the direct imports and startup on a clean Windows 7 SP1 x86 system and then extend the operating system matrix.
-4. Add a bounded server-information query implementation and synthetic receive-side tests for its documented format.
+## Core patch work
+
+Verify the [runtime](RUNTIME.md) loader callback, game window and shutdown response during the deferred local session. Compare each flag independently with the original client. Confirm actual timer inputs and reset boundaries before considering a game binding. Leave the offline clock out of multiplayer.
+
+Reproduce the system-key shutdown case independently of cleanup failures. Measure private profile latency and peak memory on x86. Extend the read-only asset tests to binary IPL and unsupported text sections. Keep gameplay validation deferred until the local test window.
+
+## Phase 02
+
+1. Locate a legally supplied, unmodified GTA San Andreas 1.0 US executable from original media and verify its version and provenance.
+2. Review the archived R5-1 candidates and their recorded source evidence. When all three originals have established provenance, record approved hashes privately and verify the test installation with the approved manifest.
+3. Rerun the Phase 03 loopback tests on the original release baseline after provenance verification.
+
+## Phase 04
+
+On a clean Windows 7 SP1 x86 system, verify Enhanced startup, installation selection, and a loopback connection with the approved installation. The existing Phase 03 results apply to the Windows 11 test host.
+
+Use the [Phase 04 procedure](WINDOWS_COMPATIBILITY.md). The development host has
+no available Windows 7 SP1 x86 test guest or verified installation medium.
+
+## Phase 05
+
+The installation path, recent launches, favorites, and nickname are implemented
+and tested automatically. In the next interactive test session, verify that a
+changed nickname appears in a new loopback join and that settings survive
+closing and reopening the launcher.
+
+## Phase 06
+
+The reusable query engine and synthetic loopback tests are complete. During live
+testing, compare the information returned by an authorized SA-MP or open.mp server
+against its actual name, mode, language and player counts.
+
+## Phase 07
+
+Integrate `sampe_server_query` into the server browser using background workers.
+Limit concurrent refreshes and cancel pending requests when refreshing again or
+closing the browser.

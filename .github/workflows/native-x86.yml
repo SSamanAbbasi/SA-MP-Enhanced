@@ -21,12 +21,19 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Check patch catalog
+        shell: pwsh
+        run: ./scripts/check-catalog.ps1
       - name: Build and test
         shell: pwsh
         run: ./scripts/build.ps1 -Configuration ${{ matrix.configuration }} -WindowsSdkVersion '' -Test
+      - name: Test active map selection
+        shell: pwsh
+        run: ./tests/active-maps.ps1 -Checker 'build/${{ matrix.configuration }}/sampe-img-check.exe'
       - name: Audit native PE32 outputs
         shell: pwsh
         run: |
           $build = 'build/${{ matrix.configuration }}'
           ./scripts/audit-pe.ps1 -Path "$build/sampe.exe" -RequireX86
+          ./scripts/audit-pe.ps1 -Path "$build/sampe-runtime.asi" -RequireX86
           ./scripts/audit-pe.ps1 -Path "$build/sampe-img-check.exe" -RequireX86

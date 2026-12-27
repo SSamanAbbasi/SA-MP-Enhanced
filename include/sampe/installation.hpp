@@ -6,7 +6,7 @@
 
 namespace sampe {
 
-enum class BinaryStatus { missing, unreadable, unsupported, x86_candidate };
+enum class BinaryStatus { missing, unreadable, unsupported, known_modified, x86_candidate };
 
 struct BinaryResult {
     std::wstring_view name;
