@@ -1,10 +1,12 @@
 #include "sampe/installation.hpp"
+#include "sampe/settings.hpp"
 
 #include <windows.h>
 #include <shellapi.h>
 #include <shobjidl.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <string>
 
 namespace {
@@ -14,26 +16,16 @@ using Microsoft::WRL::ComPtr;
 constexpr int browse_id = 101;
 constexpr int inspect_id = 102;
 constexpr int connect_id = 103;
+constexpr int recent_id = 104;
+constexpr int favorites_id = 105;
+constexpr int favorite_id = 106;
+constexpr int port_id = 107;
 
 std::wstring control_text(HWND control) {
     const int length = GetWindowTextLengthW(control);
     std::wstring text(static_cast<size_t>(length) + 1, L'\0');
     text.resize(static_cast<size_t>(GetWindowTextW(control, text.data(), length + 1)));
     return text;
-}
-
-unsigned parse_port(std::wstring_view text) {
-    if (text.empty() || text.size() > 5) {
-        return 0;
-    }
-    unsigned port = 0;
-    for (const wchar_t digit : text) {
-        if (digit < L'0' || digit > L'9') {
-            return 0;
-        }
-        port = port * 10 + static_cast<unsigned>(digit - L'0');
-    }
-    return port <= 65535 ? port : 0;
 }
 
 bool matches_registered_game(const std::filesystem::path& directory) {
@@ -68,7 +60,12 @@ struct Window {
     HWND port_label{};
     HWND port{};
     HWND connect{};
+    HWND recent{};
+    HWND favorites{};
+    HWND favorite{};
+    bool interactive{};
     bool connection_started{};
+    std::vector<unsigned> favorite_ports;
 
     HWND control(DWORD style, PCWSTR type, PCWSTR text, int id = 0, DWORD extended = 0) const {
         const auto child = CreateWindowExW(extended, type, text, WS_CHILD | WS_VISIBLE | style,
@@ -90,7 +87,76 @@ struct Window {
         MoveWindow(port_label, 20, 129, 115, 21, TRUE);
         MoveWindow(port, 140, 124, 77, 26, TRUE);
         MoveWindow(connect, 229, 124, 155, 28, TRUE);
-        MoveWindow(results, 20, 165, right - 20, area.bottom - 185, TRUE);
+        MoveWindow(recent, 20, 163, 126, 158, TRUE);
+        MoveWindow(favorites, 154, 163, 126, 158, TRUE);
+        MoveWindow(favorite, 288, 162, 150, 28, TRUE);
+        MoveWindow(results, 20, 202, right - 20, area.bottom - 222, TRUE);
+    }
+
+    static void populate_ports(HWND combo, PCWSTR label, const std::vector<unsigned>& ports) {
+        SendMessageW(combo, CB_RESETCONTENT, 0, 0);
+        SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        for (const auto value : ports) {
+            const auto text = std::to_wstring(value);
+            const auto index = SendMessageW(combo, CB_ADDSTRING, 0,
+                reinterpret_cast<LPARAM>(text.c_str()));
+            if (index >= 0) {
+                SendMessageW(combo, CB_SETITEMDATA, static_cast<WPARAM>(index), value);
+            }
+        }
+        SendMessageW(combo, CB_SETCURSEL, 0, 0);
+    }
+
+    void update_favorite_button() const {
+        const auto value = sampe::parse_port(control_text(port));
+        const bool saved = std::ranges::find(favorite_ports, value) != favorite_ports.end();
+        EnableWindow(favorite, value != 0);
+        SetWindowTextW(favorite, saved ? L"Remove &favorite" : L"Save &favorite");
+    }
+
+    void refresh_ports(const sampe::Settings& settings) {
+        favorite_ports = settings.favorites;
+        populate_ports(recent, L"Recent ports", settings.recent);
+        populate_ports(favorites, L"Favorite ports", settings.favorites);
+        update_favorite_button();
+    }
+
+    void restore_settings() {
+        const auto settings = sampe::load_settings();
+        SetWindowTextW(directory, settings.directory.c_str());
+        if (!settings.recent.empty()) {
+            SetWindowTextW(port, std::to_wstring(settings.recent.front()).c_str());
+        }
+        refresh_ports(settings);
+        if (!settings.directory.empty()) {
+            audit();
+        }
+    }
+
+    void select_port(HWND combo) const {
+        const auto selection = SendMessageW(combo, CB_GETCURSEL, 0, 0);
+        if (selection > 0) {
+            const auto value = SendMessageW(combo, CB_GETITEMDATA, static_cast<WPARAM>(selection), 0);
+            if (value > 0) {
+                SetWindowTextW(port, std::to_wstring(value).c_str());
+            }
+        }
+        SendMessageW(combo, CB_SETCURSEL, 0, 0);
+        update_favorite_button();
+    }
+
+    void toggle_favorite() {
+        const auto value = sampe::parse_port(control_text(port));
+        if (!value) {
+            return;
+        }
+        const bool saved = std::ranges::find(favorite_ports, value) != favorite_ports.end();
+        const bool updated = saved ? sampe::forget_favorite(value) :
+            sampe::remember_port(sampe::PortList::favorites, value);
+        refresh_ports(sampe::load_settings());
+        SetWindowTextW(results, updated ?
+            (saved ? L"Local server removed from favorites." : L"Local server saved to favorites.") :
+            L"Could not save your favorite ports.");
     }
 
     void choose_directory() const {
@@ -111,11 +177,11 @@ struct Window {
             SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
             SetWindowTextW(directory, path);
             CoTaskMemFree(path);
-            audit();
+            audit(true);
         }
     }
 
-    void audit() const {
+    void audit(bool save = false) const {
         const auto path = control_text(directory);
         std::error_code error;
         if (path.empty() || !std::filesystem::is_directory(path, error)) {
@@ -131,12 +197,18 @@ struct Window {
         report.append(L"\r\nRequired for multiplayer: original GTA San Andreas 1.0 US "
             L"and original SA-MP 0.3.7-R5-1.\r\n"
             L"Local test connects to 127.0.0.1 using the existing SA-MP installation.");
+        if (save && interactive) {
+            const auto resolved = std::filesystem::canonical(path, error);
+            if (error || !sampe::save_directory(resolved.wstring())) {
+                report.append(L"\r\nCould not save the selected installation folder.");
+            }
+        }
         SetWindowTextW(results, report.c_str());
     }
 
     void connect_local() {
         connection_started = false;
-        const unsigned server_port = parse_port(control_text(port));
+        const unsigned server_port = sampe::parse_port(control_text(port));
         if (!server_port) {
             SetWindowTextW(results, L"Enter a local server port from 1 to 65535.");
             return;
@@ -183,8 +255,16 @@ struct Window {
         CloseHandle(process.hThread);
         CloseHandle(process.hProcess);
         connection_started = true;
-        SetWindowTextW(results, L"SA-MP started for the local server. "
-            L"Connection status appears in the game.");
+        std::wstring report = L"SA-MP started for the local server. Connection status appears in the game.";
+        if (interactive) {
+            const bool path_saved = sampe::save_directory(game.wstring());
+            const bool port_saved = sampe::remember_port(sampe::PortList::recent, server_port);
+            refresh_ports(sampe::load_settings());
+            if (!path_saved || !port_saved) {
+                report.append(L"\r\nCould not save all launcher settings.");
+            }
+        }
+        SetWindowTextW(results, report.c_str());
     }
 };
 
@@ -204,14 +284,17 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
         window->browse = window->control(WS_TABSTOP, L"BUTTON", L"&Browse…", browse_id);
         window->inspect = window->control(WS_TABSTOP, L"BUTTON", L"&Check installation", inspect_id);
         window->port_label = window->control(0, L"STATIC", L"127.0.0.1 port");
-        window->port = window->control(WS_TABSTOP | ES_NUMBER, L"EDIT", L"7777", 0, WS_EX_CLIENTEDGE);
+        window->port = window->control(WS_TABSTOP | ES_NUMBER, L"EDIT", L"7777", port_id, WS_EX_CLIENTEDGE);
         window->connect = window->control(WS_TABSTOP, L"BUTTON", L"Connect &locally", connect_id);
+        window->recent = window->control(WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, L"COMBOBOX", L"", recent_id);
+        window->favorites = window->control(WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, L"COMBOBOX", L"", favorites_id);
+        window->favorite = window->control(WS_TABSTOP, L"BUTTON", L"Save &favorite", favorite_id);
         window->results = window->control(WS_TABSTOP | WS_VSCROLL | ES_MULTILINE |
             ES_READONLY | ES_AUTOVSCROLL, L"EDIT",
             L"Choose a folder to check its GTA and SA-MP files.", 0, WS_EX_CLIENTEDGE);
         if (!window->label || !window->directory || !window->browse ||
             !window->inspect || !window->port_label || !window->port || !window->connect ||
-            !window->results) {
+            !window->recent || !window->favorites || !window->favorite || !window->results) {
             return -1;
         }
         SendMessageW(window->directory, EM_SETLIMITTEXT, 32767, 0);
@@ -226,8 +309,20 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
     case WM_COMMAND:
         switch (LOWORD(wparam)) {
         case browse_id: window->choose_directory(); return 0;
-        case inspect_id: window->audit(); return 0;
+        case inspect_id: window->audit(true); return 0;
         case connect_id: window->connect_local(); return 0;
+        case port_id:
+            if (HIWORD(wparam) == EN_CHANGE && window->favorite) {
+                window->update_favorite_button();
+            }
+            return 0;
+        case recent_id:
+        case favorites_id:
+            if (HIWORD(wparam) == CBN_SELCHANGE) {
+                window->select_port(reinterpret_cast<HWND>(lparam));
+            }
+            return 0;
+        case favorite_id: window->toggle_favorite(); return 0;
         }
         break;
     case WM_DESTROY:
@@ -250,6 +345,7 @@ int run_launcher(HINSTANCE instance, int show, PCWSTR test_directory, PCWSTR tes
     }
 
     Window window;
+    window.interactive = !test_directory;
     const auto hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, name,
         L"SA-MP Enhanced · Installation", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         CW_USEDEFAULT, CW_USEDEFAULT, 650, 400, nullptr, nullptr, instance, &window);
@@ -265,6 +361,7 @@ int run_launcher(HINSTANCE instance, int show, PCWSTR test_directory, PCWSTR tes
         DestroyWindow(hwnd);
         return started ? 0 : 1;
     }
+    window.restore_settings();
     ShowWindow(hwnd, show);
     SetFocus(window.directory);
 

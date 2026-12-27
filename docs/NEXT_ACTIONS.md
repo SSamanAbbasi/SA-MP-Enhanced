@@ -12,3 +12,9 @@ On a clean Windows 7 SP1 x86 system, verify Enhanced startup, installation selec
 
 Use the [Phase 04 procedure](WINDOWS_COMPATIBILITY.md). The development host has
 no available Windows 7 SP1 x86 test guest or verified installation medium.
+
+## Phase 05
+
+The local installation path, recent launches, and favorites now persist.
+Continue with nickname settings and validate the settings controls and recovery
+in the next interactive test session.

@@ -24,3 +24,8 @@ the server port and choose **Connect locally**. Enhanced opens the original
 `samp.exe` with the address `127.0.0.1:<port>` and the game displays connection
 status. Enhanced uses the existing SA-MP nickname and leaves user settings to
 the original launcher.
+
+Enhanced remembers the selected installation and up to eight recently launched
+local ports for your Windows account. Choose a port from **Recent ports** or
+**Favorite ports** to reuse it. **Save favorite** adds the current port and
+**Remove favorite** removes it.
