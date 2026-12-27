@@ -21,6 +21,10 @@ foreach ($row in $entries) {
             throw "Missing evidence for $($row.id)"
         }
         foreach ($test in $row.tests) {
+            if ($test -eq 'active-maps.ps1' -and (Test-Path "$root/tests/$test") -and
+                (Select-String -Path "$root/.github/workflows/native-x86.yml" -SimpleMatch "tests/$test" -Quiet)) {
+                continue
+            }
             if (!(Select-String -Path "$root/CMakeLists.txt" -SimpleMatch "NAME $test COMMAND" -Quiet)) {
                 throw "Missing CTest registration for $test"
             }

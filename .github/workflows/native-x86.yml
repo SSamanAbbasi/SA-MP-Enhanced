@@ -27,6 +27,9 @@ jobs:
       - name: Build and test
         shell: pwsh
         run: ./scripts/build.ps1 -Configuration ${{ matrix.configuration }} -WindowsSdkVersion '' -Test
+      - name: Test active map selection
+        shell: pwsh
+        run: ./tests/active-maps.ps1 -Checker 'build/${{ matrix.configuration }}/sampe-img-check.exe'
       - name: Audit native PE32 outputs
         shell: pwsh
         run: |

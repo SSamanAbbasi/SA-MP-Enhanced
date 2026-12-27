@@ -4,8 +4,14 @@
 #include <vector>
 
 #include <iostream>
+#include <cstdio>
+#include <fcntl.h>
+#include <io.h>
 
 int wmain(int argc, wchar_t** argv) {
+    // Wide console writes and UTF-8 redirected diagnostics preserve Unicode paths.
+    _setmode(_fileno(stdout), _O_U8TEXT);
+    _setmode(_fileno(stderr), _O_U8TEXT);
     if (argc < 2) {
         std::wcerr << L"Usage: sampe-img-check <file.img|file.dff|file.txd|file.ide|file.ipl> [...]\n";
         return 2;

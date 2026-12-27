@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $GameDirectory).Path
 $paths = [Collections.Generic.List[string]]::new()
 $skipped = 0
-foreach ($line in [IO.File]::ReadLines((Join-Path $root 'data/gta.dat'))) {
+foreach ($line in [IO.File]::ReadAllLines((Join-Path $root 'data/gta.dat'))) {
     $record = ($line -split '#',2)[0].Trim()
     if ($record -notmatch '^(IDE|IPL)\s+(.+)$') { continue }
     $kind = $Matches[1]
@@ -21,9 +21,12 @@ foreach ($line in [IO.File]::ReadLines((Join-Path $root 'data/gta.dat'))) {
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing active map $relative" }
     $section = if ($kind -eq 'IDE') { '^(objs|anim|tobj)$' } else { '^inst$' }
     $supported = $false
-    foreach ($row in [IO.File]::ReadLines($path)) {
-        if (($row -split '#',2)[0].Trim() -cmatch $section) { $supported = $true; break }
-    }
+    $reader = [IO.File]::OpenText($path)
+    try {
+        while ($null -ne ($row = $reader.ReadLine())) {
+            if (($row -split '#',2)[0].Trim() -cmatch $section) { $supported = $true; break }
+        }
+    } finally { $reader.Dispose() }
     if ($supported) { $paths.Add($path) } else { $skipped++ }
 }
 if (!$paths.Count) { throw 'No supported active text maps' }

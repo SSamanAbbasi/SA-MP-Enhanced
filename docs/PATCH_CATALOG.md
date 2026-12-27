@@ -1,6 +1,6 @@
 # Patch program
 
-[The registry](../patches/catalog.json) tracks 220 investigation targets. A null value means no measurement or conclusion. A diagnostic may cover multiple targets. Only WIN-005 has a reproduced before/after result in this batch. The three default checks in the registry apply to the launcher. No gameplay patches are enabled.
+[The registry](../patches/catalog.json) tracks 220 investigation targets. A null value means no measurement or conclusion. A diagnostic may cover multiple targets. WIN-005 and WIN-011 have reproduced before/after results limited to project tools. The three default checks in the registry apply to the launcher. No gameplay patches are enabled.
 
 ## Reproduce the checks
 
@@ -9,6 +9,7 @@ Run `./scripts/check-catalog.ps1` and `./scripts/build.ps1 -Configuration Releas
 | Coverage | Automated evidence | Limit |
 | --- | --- | --- |
 | WIN-005 | installation.inspect rejects the managed PE fixture previously accepted as native | Header validation cannot certify origin |
+| WIN-011, MAP-011 | tests/active-maps.ps1 exercises declaration order, inactive duplicates, Unicode paths, missing maps, traversal rejection and immediate fixture removal | Offline tools only |
 | WIN-014, GTA-001, R5-001 | installation.preflight tests changed binaries, malformed profile and missing or empty files | Eight presence/read checks, optional hash comparison. No runtime monitoring |
 | MAP-001–005 | assets.img_directory | Directory and extents only |
 | AST-001/002/007/013/015/016 | assets.renderware checks truncation, parents, dimensions and mip bounds | Single SA clump or PC D3D8/9 dictionary under a 128 MiB cap. Materials, plugins, geometry payloads, compression and rendering remain unverified |
