@@ -38,9 +38,16 @@ BinaryStatus inspect_binary(const std::filesystem::path& path, bool require_dll)
         header.FileHeader.NumberOfSections > 96 ||
         header.FileHeader.SizeOfOptionalHeader < sizeof(IMAGE_OPTIONAL_HEADER32) ||
         header.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC ||
+        header.OptionalHeader.NumberOfRvaAndSizes > IMAGE_NUMBEROF_DIRECTORY_ENTRIES ||
         !(header.FileHeader.Characteristics & IMAGE_FILE_EXECUTABLE_IMAGE) ||
         ((header.FileHeader.Characteristics & IMAGE_FILE_DLL) != 0) != require_dll) {
         return BinaryStatus::unsupported;
+    }
+    if (header.OptionalHeader.NumberOfRvaAndSizes > IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR) {
+        const auto& clr = header.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR];
+        if (clr.VirtualAddress != 0 || clr.Size != 0) {
+            return BinaryStatus::unsupported;
+        }
     }
 
     const auto section_offset = static_cast<std::streamoff>(dos.e_lfanew) +

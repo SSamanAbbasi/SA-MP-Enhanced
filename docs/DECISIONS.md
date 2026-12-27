@@ -1,5 +1,7 @@
 # Engineering decisions
 
+- Keep [upstream patch research](PATCH_CATALOG.md) separate from the launcher and the game. Compare against private evidence only when explicitly selected. Keep map diagnostics offline and check the active load list to avoid reporting conflicts with unused definitions.
+
 - The first build uses native Win32 controls and MSVC v143 14.44 with C++20, CMake, Ninja, and a static CRT. These choices keep the initial build dependency-free. The legacy runtime remains subject to clean OS tests. [MSVC platform support](https://learn.microsoft.com/en-us/cpp/overview/supported-platforms-visual-cpp?view=msvc-170)
 - Use separate manifests for observed checksums and verified-original checksums. A local checksum records file identity from the observation date. Approval also needs independent provenance.
 - Keep the prototype executable named `sampe.exe` during development so that it can coexist with the original launcher.

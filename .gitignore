@@ -7,3 +7,4 @@
 *.dll
 *.pdb
 *.dmp
+*.sha256

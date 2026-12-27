@@ -1,5 +1,9 @@
 # Project status
 
+## Core checks and patch research
+
+See the [patch catalog](PATCH_CATALOG.md). All ten Debug and Release tests passed locally and both output tools passed native x86 audits. Read-only checks matched the private test profile, accepted 87 loose DFF/TXD files and checked 23,526 records in 99 active maps. Four maps lacked supported sections. No new gameplay or Windows 7 run was made.
+
 Phase 01 is complete. Phase 03 passed on the owner-approved local test baseline. Phase 02 release provenance still needs an original GTA 1.0 US executable and documented provenance for all three binaries. See the [20-phase roadmap](../PLANS.md).
 
 Phase 04's guest test is deferred pending a Windows 7 SP1 x86 system. Phase 05

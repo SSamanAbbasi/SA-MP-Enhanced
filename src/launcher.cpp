@@ -1,4 +1,5 @@
 #include "sampe/installation.hpp"
+#include "sampe/preflight.hpp"
 #include "sampe/settings.hpp"
 
 #include <windows.h>
@@ -221,6 +222,7 @@ struct Window {
             report.append(file.name).append(L"    ").append(sampe::status_text(file.status))
                 .append(L"\r\n");
         }
+        report.append(sampe::launch_preflight(path).message).append(L"\r\n");
         report.append(L"\r\nRequired for multiplayer: original GTA San Andreas 1.0 US "
             L"and original SA-MP 0.3.7-R5-1.\r\n"
             L"Local test connects to 127.0.0.1 using the existing SA-MP installation.");
@@ -258,6 +260,11 @@ struct Window {
             files[1].status != BinaryStatus::x86_candidate ||
             files[2].status != BinaryStatus::x86_candidate) {
             audit();
+            return;
+        }
+        const auto preflight = sampe::launch_preflight(game);
+        if (!preflight.allowed) {
+            SetWindowTextW(results, preflight.message.c_str());
             return;
         }
         if (!matches_registered_game(game)) {

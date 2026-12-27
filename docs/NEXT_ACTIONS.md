@@ -1,5 +1,9 @@
 # Next actions
 
+## Core patch work
+
+Reproduce the system-key shutdown case independently of cleanup failures. Measure private profile latency and peak memory on x86. Extend the read-only asset tests to binary IPL and unsupported text sections. Keep gameplay validation deferred until the local test window.
+
 ## Phase 02
 
 1. Locate a legally supplied, unmodified GTA San Andreas 1.0 US executable from original media and verify its version and provenance.

@@ -8,7 +8,7 @@
 
 namespace {
 void write_pe(const std::filesystem::path& path, WORD machine, bool dll,
-    std::string_view section_name = ".text") {
+    std::string_view section_name = ".text", bool managed = false) {
     IMAGE_DOS_HEADER dos{};
     dos.e_magic = IMAGE_DOS_SIGNATURE;
     dos.e_lfanew = sizeof(dos);
@@ -22,6 +22,10 @@ void write_pe(const std::filesystem::path& path, WORD machine, bool dll,
         nt.FileHeader.Characteristics |= IMAGE_FILE_DLL;
     }
     nt.OptionalHeader.Magic = IMAGE_NT_OPTIONAL_HDR32_MAGIC;
+    nt.OptionalHeader.NumberOfRvaAndSizes = IMAGE_NUMBEROF_DIRECTORY_ENTRIES;
+    if (managed) {
+        nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR] = {0x1000, 72};
+    }
     IMAGE_SECTION_HEADER section{};
     std::ranges::copy(section_name, section.Name);
     std::ofstream out(path, std::ios::binary);
@@ -61,6 +65,11 @@ int main() {
     write_pe(dir / L"samp.exe", IMAGE_FILE_MACHINE_AMD64, false);
     if (sampe::inspect_binary(dir / L"samp.dll", true) != BinaryStatus::x86_candidate ||
         sampe::inspect_binary(dir / L"samp.exe", false) != BinaryStatus::unsupported) {
+        return 1;
+    }
+    write_pe(dir / L"samp.dll", IMAGE_FILE_MACHINE_I386, true, ".text", true);
+    if (sampe::inspect_binary(dir / L"samp.dll", true) != BinaryStatus::unsupported) {
+        std::cerr << "A CLR image passed the native game-module check.\n";
         return 1;
     }
     write_pe(dir / L"gta_sa.exe", IMAGE_FILE_MACHINE_I386, false, ".HOODLUM");

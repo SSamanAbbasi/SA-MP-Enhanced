@@ -14,14 +14,15 @@ add_compile_definitions(UNICODE _UNICODE WINVER=0x0601 _WIN32_WINNT=0x0601 NOMIN
 add_compile_options(/W4 /permissive- /sdl /utf-8 /arch:SSE2)
 add_link_options(/DYNAMICBASE /NXCOMPAT /SAFESEH)
 
-add_library(sampe_installation STATIC src/installation.cpp)
+add_library(sampe_installation STATIC src/installation.cpp src/preflight.cpp)
+target_link_libraries(sampe_installation PUBLIC bcrypt)
 target_include_directories(sampe_installation PUBLIC include)
 
 add_library(sampe_settings STATIC src/settings.cpp)
 target_include_directories(sampe_settings PUBLIC include)
 target_link_libraries(sampe_settings PUBLIC advapi32)
 
-add_library(sampe_assets STATIC src/assets/img.cpp)
+add_library(sampe_assets STATIC src/assets/img.cpp src/assets/renderware.cpp src/assets/map.cpp)
 target_include_directories(sampe_assets PUBLIC include)
 
 add_library(sampe_server_query STATIC src/server_query.cpp)
@@ -37,6 +38,15 @@ target_link_libraries(sampe-img-check PRIVATE sampe_assets)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(map_tests tests/map_tests.cpp)
+    target_link_libraries(map_tests PRIVATE sampe_assets)
+    add_test(NAME assets.maps COMMAND map_tests)
+    add_executable(renderware_tests tests/renderware_tests.cpp)
+    target_link_libraries(renderware_tests PRIVATE sampe_assets)
+    add_test(NAME assets.renderware COMMAND renderware_tests)
+    add_executable(preflight_tests tests/preflight_tests.cpp)
+    target_link_libraries(preflight_tests PRIVATE sampe_installation)
+    add_test(NAME installation.preflight COMMAND preflight_tests)
     add_executable(installation_tests tests/installation_tests.cpp)
     target_link_libraries(installation_tests PRIVATE sampe_installation)
     add_test(NAME installation.inspect COMMAND installation_tests)
