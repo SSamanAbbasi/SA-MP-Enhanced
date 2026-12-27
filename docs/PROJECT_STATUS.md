@@ -1,6 +1,6 @@
 # Project status
 
-The project is at M0 with an independently usable installation inspector and the first M5 asset validator. The base is GitHub `main` at `f9459021d77d0177fd4a3950246cd86c1406c256`. Initial engineering is on `feature/native-x86-foundation`.
+Phase 01 is complete. The independently usable installation inspector and IMG directory validator are on `feature/native-x86-foundation`. Phase 02 is open pending verified original game and multiplayer binaries. See the [20-phase roadmap](../PLANS.md).
 
 | Area | Evidence |
 |---|---|
@@ -11,6 +11,7 @@ The project is at M0 with an independently usable installation inspector and the
 | Assets | Synthetic IMG v2 directory tests and read-only validation of eight supplied IMG archives passed, covering 21,058 entries. Model, texture, collision payloads and in-game loading are untested. |
 | Windows | Local build, automated tests, and a hidden launcher startup smoke test passed on Windows 11 build 22631. Interactive UI and the mandatory Windows runtime matrix remain open. |
 | Multiplayer | Game startup, direct connection, server browsing, and runtime fixes remain unverified. |
-| Delivery | The native x86 CI workflow is defined. Installer, rollback, performance baseline, and release artifacts remain open. |
+| CI | Debug, Release, and RelWithDebInfo each passed the build, CTest, and native PE32 audit in [GitHub Actions](https://github.com/SSamanAbbasi/SA-MP-Enhanced/actions/runs/52096746889) for foundation commit `8da73b0`. |
+| Delivery | Installer, rollback, performance baseline, and release artifacts remain open. |
 
 See [next actions](NEXT_ACTIONS.md) for what can resume alongside original-binary acquisition.
