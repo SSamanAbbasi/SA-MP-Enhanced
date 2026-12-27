@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_compile_definitions(UNICODE _UNICODE WINVER=0x0601 _WIN32_WINNT=0x0601 NOMINMAX)
-add_compile_options(/W4 /permissive- /sdl /utf-8 /arch:SSE2)
+add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/W4;/permissive-;/sdl;/utf-8;/arch:SSE2>")
 add_link_options(/DYNAMICBASE /NXCOMPAT /SAFESEH)
 
 add_library(sampe_installation STATIC src/installation.cpp src/preflight.cpp)
@@ -19,11 +19,14 @@ target_link_libraries(sampe_installation PUBLIC bcrypt)
 target_include_directories(sampe_installation PUBLIC include)
 
 add_library(sampe-runtime MODULE src/runtime/window.cpp src/runtime/exports.def)
-target_link_libraries(sampe-runtime PRIVATE sampe_installation comctl32 user32)
+target_link_libraries(sampe-runtime PRIVATE sampe_installation sampe_engine comctl32 user32)
 set_target_properties(sampe-runtime PROPERTIES PREFIX "" SUFFIX ".asi")
 
 add_library(sampe_timing STATIC src/runtime/timing.cpp)
 target_include_directories(sampe_timing PUBLIC include)
+
+add_library(sampe_engine STATIC src/runtime/engine.cpp)
+target_link_libraries(sampe_engine PUBLIC sampe_timing user32)
 
 add_library(sampe_settings STATIC src/settings.cpp)
 target_include_directories(sampe_settings PUBLIC include)
@@ -45,6 +48,20 @@ target_link_libraries(sampe-img-check PRIVATE sampe_assets)
 
 include(CTest)
 if(BUILD_TESTING)
+    enable_language(ASM_MASM)
+    add_executable(engine_host tests/game_layout.asm tests/engine_host.cpp)
+    target_link_libraries(engine_host PRIVATE dinput8 dxguid)
+    target_compile_options(engine_host PRIVATE "$<$<COMPILE_LANGUAGE:ASM_MASM>:/safeseh>")
+    # Only the synthetic host must emulate the fixed US 1.0 address space.
+    target_link_options(engine_host PRIVATE /BASE:0x400000 /DYNAMICBASE:NO /FIXED /INCREMENTAL:NO)
+    add_test(NAME runtime.binding COMMAND ${CMAKE_COMMAND}
+        "-DHOST=$<TARGET_FILE:engine_host>" "-DPLUGIN=$<TARGET_FILE:sampe-runtime>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime_fixture.cmake")
+    set_tests_properties(runtime.binding PROPERTIES TIMEOUT 20)
+    add_executable(engine_tests tests/engine_tests.cpp)
+    target_include_directories(engine_tests PRIVATE src/runtime)
+    target_link_libraries(engine_tests PRIVATE sampe_engine sampe_installation d3d9)
+    add_test(NAME runtime.devices COMMAND engine_tests)
     add_executable(timing_tests tests/timing_tests.cpp)
     target_link_libraries(timing_tests PRIVATE sampe_timing)
     add_test(NAME runtime.timing COMMAND timing_tests)

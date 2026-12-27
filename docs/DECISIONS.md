@@ -1,6 +1,6 @@
 # Engineering decisions
 
-- Keep [window corrections](RUNTIME.md) off by default and separate from the launcher. Require a matching private profile and a compatible UI-thread loader callback. Use ordinary window dispatch and retain the original shutdown decision. Keep timer calculations offline while engine integration is unverified.
+- Keep [runtime corrections](RUNTIME.md) off by default and separate from normal launch. Require a matching private profile and a compatible UI-thread loader callback. Check the original destinations of all selected US 1.0 calls before changing the first one. Preserve the existing limiter and RenderWare reset ownership. Use a separate private game copy for offline validation.
 
 - Keep [upstream patch research](PATCH_CATALOG.md) separate from the launcher and the game. Compare against private evidence only when explicitly selected. Keep map diagnostics offline and check the active load list to avoid reporting conflicts with unused definitions.
 

@@ -57,6 +57,7 @@ int wmain(int argc, wchar_t** argv) {
     close_key(window);
     CHECK(!commands && !closes && passed == 2);
     SetEnvironmentVariableW(L"SAMPE_WINDOW_FIXES", nullptr);
+    SetEnvironmentVariableW(L"SAMPE_ENGINE_FIXES", nullptr);
     SetEnvironmentVariableW(L"SAMPE_LOCAL_PROFILE", nullptr);
     init();
     CHECK(status() == 0);
@@ -67,6 +68,11 @@ int wmain(int argc, wchar_t** argv) {
     init();
     CHECK(status() == 1);
     CHECK(SetEnvironmentVariableW(L"SAMPE_LOCAL_PROFILE", argv[2]));
+    const auto flags = reinterpret_cast<unsigned(*)()>(GetProcAddress(module, "SAMPEEngineFlags"));
+    CHECK(flags && SetEnvironmentVariableW(L"SAMPE_ENGINE_FIXES", L"timers,frames,mouse,d3d9"));
+    init();
+    CHECK(status() == 1 && !flags() && stop());
+    CHECK(SetEnvironmentVariableW(L"SAMPE_ENGINE_FIXES", nullptr));
     CHECK(SetEnvironmentVariableW(L"SAMPE_WINDOW_FIXES", L"unknown"));
     init();
     CHECK(status() == 0);

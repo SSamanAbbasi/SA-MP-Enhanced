@@ -2,7 +2,7 @@
 
 ## Optional runtime
 
-The [x86 window module](RUNTIME.md) implements opt-in Alt+F4 dispatch and owner-only mouse capture release. The separate timing library remains offline. All 12 tests passed locally in Debug and Release, including a synthetic ANSI host loading the module. Ten consecutive Release host runs passed. The game directory was left unchanged. No live session was run.
+The [x86 ASI](RUNTIME.md) now connects four optional engine features to nine US 1.0 calls. Read-only inspection matched the private test copy. The synthetic x86 host loaded the module automatically with the pinned loader, exercised the adapters and restored all calls. A separate local D3D9 HAL test rendered before and after a test-owned reset. A private copy is staged outside the repository. No GTA or multiplayer session was run and release certification remains open.
 
 ## Core checks and patch research
 

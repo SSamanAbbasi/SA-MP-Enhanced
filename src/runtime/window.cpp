@@ -1,5 +1,6 @@
 #include "sampe/installation.hpp"
 #include "sampe/preflight.hpp"
+#include "sampe/runtime/engine.hpp"
 
 #include <windows.h>
 #include <commctrl.h>
@@ -16,6 +17,7 @@ HWND attached{};
 UINT_PTR discovery{};
 ULONGLONG deadline{};
 unsigned fixes{};
+unsigned engine_fixes{};
 
 unsigned requested() {
     wchar_t value[32]{};
@@ -36,6 +38,14 @@ bool trusted_host() {
     const std::filesystem::path exe(name);
     if (_wcsicmp(exe.filename().c_str(), L"gta_sa.exe")) return false;
     const auto game = exe.parent_path();
+    if (const auto client = GetModuleHandleW(L"samp.dll")) {
+        std::wstring loaded(32768, L'\0');
+        const auto count = GetModuleFileNameW(client, loaded.data(), static_cast<DWORD>(loaded.size()));
+        if (!count || count >= loaded.size()) return false;
+        loaded.resize(count);
+        std::error_code error;
+        if (!std::filesystem::equivalent(game / L"samp.dll", loaded, error)) return false;
+    }
     const auto files = sampe::inspect_installation(game);
     using enum sampe::BinaryStatus;
     return (files[0].status == x86_candidate || files[0].status == known_modified)
@@ -45,32 +55,38 @@ bool trusted_host() {
 
 bool conflict() {
     return GetModuleHandleW(L"SilentPatchSA.asi") || GetModuleHandleW(L"GTASA.FusionFix.asi")
-        || GetModuleHandleW(L"GTASA.WidescreenFix.asi");
+        || GetModuleHandleW(L"GTASA.WidescreenFix.asi")
+        || (engine_fixes && (GetModuleHandleW(L"FramerateVigilante.asi")
+            || GetModuleHandleW(L"FramerateVigilanteSA.asi")));
 }
 
 LRESULT CALLBACK window_proc(HWND window, UINT msg, WPARAM key, LPARAM info,
                              UINT_PTR id, DWORD_PTR) {
     if (msg == WM_NCDESTROY) {
+        const bool restored = sampe::runtime::detach_engine();
         RemoveWindowSubclass(window, window_proc, id);
         attached = nullptr;
-        status = Status::off;
+        status = restored ? Status::off : Status::failed;
         owner = 0;
         return DefSubclassProc(window, msg, key, info);
     }
     const bool closing = (fixes & close_key) && msg == WM_SYSKEYDOWN &&
         key == VK_F4 && (info & (1L << 29));
-    const bool losing_focus = (fixes & capture) && (msg == WM_KILLFOCUS ||
-        (msg == WM_ACTIVATEAPP && !key) || (msg == WM_ACTIVATE && LOWORD(key) == WA_INACTIVE));
-    if (closing || losing_focus) {
+    const bool losing_focus = msg == WM_KILLFOCUS || (msg == WM_ACTIVATEAPP && !key)
+        || (msg == WM_ACTIVATE && LOWORD(key) == WA_INACTIVE);
+    const bool gaining_focus = msg == WM_SETFOCUS || (msg == WM_ACTIVATEAPP && key)
+        || (msg == WM_ACTIVATE && LOWORD(key) != WA_INACTIVE);
+    if (closing || losing_focus || gaining_focus) {
         if (conflict()) {
             fixes = 0;
-            status = Status::conflict;
+            status = sampe::runtime::detach_engine() ? Status::conflict : Status::failed;
         } else if (closing) {
             // Queue exactly one standard close request. The game still owns shutdown.
             if ((info & (1L << 30)) || PostMessageW(window, WM_SYSCOMMAND, SC_CLOSE, 0))
                 return 0;
-        } else if (GetCapture() == window) {
-            ReleaseCapture();
+        } else {
+            sampe::runtime::focus_changed(gaining_focus);
+            if ((fixes & capture) && losing_focus && GetCapture() == window) ReleaseCapture();
         }
     }
     return DefSubclassProc(window, msg, key, info);
@@ -90,7 +106,10 @@ BOOL CALLBACK try_window(HWND window, LPARAM) {
         return TRUE;
     if (conflict()) status = Status::conflict;
     else if (!SetWindowSubclass(window, window_proc, 1, 0)) status = Status::failed;
-    else {
+    else if (engine_fixes && !sampe::runtime::attach_engine(window, engine_fixes)) {
+        RemoveWindowSubclass(window, window_proc, 1);
+        status = Status::rejected;
+    } else {
         attached = window;
         status = Status::active;
     }
@@ -111,7 +130,8 @@ extern "C" void InitializeASI() noexcept {
     if (!owner.compare_exchange_strong(empty, GetCurrentThreadId())) return;
     try {
         fixes = requested();
-        if (!fixes) { status = Status::off; owner = 0; return; }
+        engine_fixes = sampe::runtime::requested_engine();
+        if (!fixes && !engine_fixes) { status = Status::off; owner = 0; return; }
         if (!trusted_host()) { status = Status::rejected; owner = 0; return; }
         if (conflict()) { status = Status::conflict; owner = 0; return; }
 
@@ -140,6 +160,7 @@ extern "C" BOOL ShutdownSAMPE() noexcept {
     if (!thread) return TRUE;
     if (thread != GetCurrentThreadId()) return FALSE;
     stop_discovery();
+    if (!sampe::runtime::detach_engine()) { status = Status::failed; return FALSE; }
     if (attached && !RemoveWindowSubclass(attached, window_proc, 1)) return FALSE;
     attached = nullptr;
     fixes = 0;
@@ -150,4 +171,8 @@ extern "C" BOOL ShutdownSAMPE() noexcept {
 
 extern "C" unsigned SAMPEStatus() noexcept {
     return static_cast<unsigned>(status.load());
+}
+
+extern "C" unsigned SAMPEEngineFlags() noexcept {
+    return sampe::runtime::active_engine();
 }
