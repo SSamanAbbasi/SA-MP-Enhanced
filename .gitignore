@@ -1,0 +1,9 @@
+/build/
+/out/
+/binaries-private/
+/GTA.San.Andreas/
+/game-test/
+*.exe
+*.dll
+*.pdb
+*.dmp
