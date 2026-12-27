@@ -46,15 +46,18 @@ __declspec(noinline) bool keeps_sse() {
 #define CHECK(test) do { if (!(test)) { std::fprintf(stderr, "Line %d failed: %s\n", __LINE__, #test); return 1; } } while (false)
 
 int wmain(int argc, wchar_t** argv) {
-    CHECK(argc == 5 || argc == 6);
-    const bool automatic = argc == 6;
+    CHECK(argc == 1 || argc == 5 || argc == 6);
+    const bool bundled = argc == 1;
+    const bool automatic = bundled || argc == 6;
     CHECK(reinterpret_cast<std::uintptr_t>(&fixture_start) == 0x401000);
     unsigned char before[9][5]{};
     for (int i = 0; i < 9; ++i) std::memcpy(before[i], reinterpret_cast<void*>(sites[i]), 5);
     CHECK(tick(0, 0.5) == 17);
-    CHECK(SetEnvironmentVariableW(L"SAMPE_ENGINE_FIXES", L"timers,frames,mouse,d3d9"));
-    CHECK(SetEnvironmentVariableW(L"SAMPE_LOCAL_PROFILE", argv[2]));
-    SetEnvironmentVariableW(L"SAMPE_WINDOW_FIXES", nullptr);
+    if (!bundled) {
+        CHECK(SetEnvironmentVariableW(L"SAMPE_ENGINE_FIXES", L"timers,frames,mouse,d3d9"));
+        CHECK(SetEnvironmentVariableW(L"SAMPE_LOCAL_PROFILE", argv[2]));
+        SetEnvironmentVariableW(L"SAMPE_WINDOW_FIXES", nullptr);
+    }
     WNDCLASSA wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = DefWindowProcA;
@@ -102,7 +105,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(SetEnvironmentVariableW(L"SAMPE_ENGINE_FIXES", L"frames"));
     init();
     CHECK(flags() == 2 && tick(0, 0.5) == 17);
-    auto other = LoadLibraryW(argv[4]);
+    auto other = LoadLibraryW(bundled ? L".\\SilentPatchSA.asi" : argv[4]);
     CHECK(other);
     SendMessageW(window, WM_ACTIVATEAPP, FALSE, 0);
     CHECK(!flags() && stop() && FreeLibrary(other));

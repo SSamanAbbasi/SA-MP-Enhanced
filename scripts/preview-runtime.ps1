@@ -17,9 +17,10 @@ try {
     if ($loader -ine '7212baab459e5bd9b648f03afa11d29869a71d8a1578e679f7479ca0bcbd83fa') {
         throw 'Loader mismatch'
     }
-    $plugin = (Get-FileHash -LiteralPath "$game/scripts/sampe-runtime.asi").Hash
-    if ($plugin -ne (Get-FileHash -LiteralPath "$build/sampe-runtime.asi").Hash) {
-        throw 'Stage a fresh copy matching the Release build'
+    & "$build/sampe.exe" --check-runtime | Out-Null
+    if ($LASTEXITCODE) { throw 'Built-in runtime integrity check failed' }
+    if (Test-Path -LiteralPath "$game/scripts/sampe-runtime.asi") {
+        throw 'An existing ASI occupies the launcher session path'
     }
     $flags = ($Fixes | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object -Unique) -join ','
     if (!$Launch) {
@@ -27,14 +28,8 @@ try {
         return
     }
     # The optional preview is an interactive single-player run only.
-    $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $game 'gta_sa.exe'))
-    $start.UseShellExecute = $false
-    $start.WorkingDirectory = $game
-    $start.EnvironmentVariables['SAMPE_LOCAL_PROFILE'] = $env:SAMPE_LOCAL_PROFILE
-    $start.EnvironmentVariables['SAMPE_ENGINE_FIXES'] = $flags
-    $start.EnvironmentVariables['SAMPE_WINDOW_FIXES'] = if ($Fixes -contains 'mouse') { 'capture' } else { '' }
-    $process = [Diagnostics.Process]::Start($start)
-    $process.Dispose()
+    & "$build/sampe.exe" --preview-runtime $game $flags | Out-Null
+    if ($LASTEXITCODE) { throw "Offline session ended with exit code $LASTEXITCODE" }
 } finally {
     $env:SAMPE_LOCAL_PROFILE = $previous
 }

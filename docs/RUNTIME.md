@@ -2,11 +2,29 @@
 
 ## Deployment boundary
 
-The normal launcher still delegates to the original SA-MP client. Building produces a separate x86 DLL named `sampe-runtime.asi`. All corrections are off by default. Only the optional staging script adds the loader and ASI to a fresh private game copy. The test suite never starts GTA. Keep this experimental module out of public multiplayer sessions.
+The installed launcher is one native x86 file, `sampe.exe`. CMake builds `components/sampe-runtime.asi` as an intermediate module and embeds its bytes, SHA-256 digest and license notices in the executable. Run `sampe.exe --check-runtime` to check the embedded bytes without starting a game. The digest detects corruption. It cannot authenticate the publisher of an executable.
+
+All corrections are off by default. Select one or more options and use **Start offline** on a separately staged game with the pinned loader. The launcher checks the private profile, creates `scripts/sampe-runtime.asi` exclusively, verifies it and holds a read lock during play. The game receives the selected flags in its own environment. The launcher waits for exit and removes only the file it created. Closing the launcher during offline play minimizes it. A forced termination or a file lock may leave a file behind. Inspect the offline scripts directory before retrying. Enhanced refuses to replace an existing ASI at that path.
 
 The window module targets the owner-selected private test profile. The launcher can run without a profile, but the module requires one. The profile is trusted local input, not a certificate of retail provenance. The approved local modified test copy and original release qualification remain distinct.
 
 A compatible host must call [InitializeASI](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/master/readme.md) outside the loader lock on the game UI thread. Ultimate ASI Loader v10.1.4 Win32 passed the synthetic host test on the development machine. A loader that only calls DllMain leaves this module inert. The ABI also exposes `SAMPEStatus()`, `SAMPEEngineFlags()` and `ShutdownSAMPE()` using the C calling convention. Shutdown is idempotent and only detaches an active instance on its owning thread.
+
+## Private client package
+
+An optional local `sampe.ini` beside `sampe.exe` selects package mode. Keep the preset, game copies and profile outside the public source tree. This example uses a reserved test hostname.
+
+```ini
+[Session]
+Server=play.example.test
+Port=7777
+PlayerName=Example_01
+PrivateProfile=..\private\test.sha256
+```
+
+Paths resolve relative to the launcher. Place the original multiplayer installation in `client/` and the staged single-player installation in `offline/`. Run `sampe.exe --check-package` to check both installations, the preset, the loader and the embedded module without starting either game. Exit code zero means the local checks passed. Server availability and login require a separate test.
+
+**Connect** checks the private profile and rejects root ASIs, `dinput8.dll` and common extension directories in the multiplayer copy. It opens the original `client/samp.exe` with the configured host and port. The offline runtime stays inactive. Keep Enhanced open while playing. It sets the original SA-MP game path and nickname in the current user's registry on Connect. Normal launcher exit restores each previous value if it still matches the temporary override. A forced exit can leave those settings in place. Without a preset, the normal local connection and saved settings flow remains available.
 
 ## Private staging and checks
 
@@ -17,7 +35,7 @@ Build Release with tests. The staging script expects the original private observ
 ./scripts/preview-runtime.ps1 -Name runtime-01 -Fixes timers,frames,mouse,d3d9
 ```
 
-Staging refuses to overwrite an existing destination. It copies about 4.1 GB into a sibling game-test directory. Preview checks the profile, nine call destinations and module identities without running the game. Only adding `-Launch` starts the private offline GTA executable. Begin live testing with one flag per run. Settings and saved games in the Windows user profile are still shared. No SA-MP registry entry changes. For a completely loader-free baseline use the untouched installation.
+Staging refuses to overwrite an existing destination. It copies about 4.1 GB into a sibling game-test directory, adds the loader, its configuration and notices, and leaves the scripts directory empty. Preview checks the profile, nine call destinations and module identities without running the game. Only adding `-Launch` starts the private offline GTA executable. Begin live testing with one flag per run. Settings and saved games in the Windows user profile are still shared. Offline preview leaves the SA-MP registry alone. For a completely loader-free baseline use the untouched installation.
 
 ## Engine binding
 
@@ -56,7 +74,8 @@ Run `ctest --test-dir build/Release -R runtime -V` after building. The fixtures 
 ```powershell
 $build = (Resolve-Path build/Release).Path
 $loader = (Resolve-Path ../tools/ual-10.1.4-x86/dinput8.dll).Path
-cmake "-DHOST=$build/engine_host.exe" "-DPLUGIN=$build/sampe-runtime.asi" "-DLOADER=$loader" -P tests/runtime_fixture.cmake
+cmake --install "$build" --prefix "$build/package"
+cmake "-DHOST=$build/engine_host.exe" "-DPLUGIN=$build/components/sampe-runtime.asi" "-DLOADER=$loader" "-DLAUNCHER=$build/package/sampe.exe" -P tests/runtime_fixture.cmake
 ```
 
 The 60-second synthetic replay compares truncating each supplied frame delta with carrying fractions. At 60 FPS the former emits 57,600 ms and the latter 60,000 ms. At 144 FPS the values are 51,840 and 60,000 ms. At 2,000 FPS they are 0 and 60,000 ms. These are arithmetic comparisons only. Tests cover nine constant rates and 100,000 mixed durations against an integer reference. No gameplay, frame-time or peak memory benchmark has been run.

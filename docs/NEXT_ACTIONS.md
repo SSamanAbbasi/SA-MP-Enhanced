@@ -2,6 +2,8 @@
 
 ## Core patch work
 
+In the next live test, verify **Connect** in the [private package](RUNTIME.md#private-client-package) with the stock client, confirm the nickname in game, then check restoration of the SA-MP path and nickname on normal exit. Verify the separate **Start offline** path and cleanup after game exit. A mock client can verify arguments and working directory only.
+
 Verify the [runtime](RUNTIME.md) in a deferred offline gameplay session. Compare flags individually against the untouched baseline. Check timer drift across pause and new game, frame intervals with the stock cap, DirectInput focus recovery, and repeated Alt+Tab with actual lost devices. Do not infer multiplayer readiness from the synthetic host.
 
 Reproduce the system-key shutdown case independently of cleanup failures. Measure private profile latency and peak memory on x86. Extend the read-only asset tests to binary IPL and unsupported text sections. Keep gameplay validation deferred until the local test window.

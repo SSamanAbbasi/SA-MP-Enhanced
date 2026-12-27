@@ -1,5 +1,11 @@
 # Project status
 
+## Integrated launcher and private client package
+
+A hidden startup check of the private installation verified the displayed nickname, endpoint, profile match, enabled Connect and Start offline buttons, and the four selectable options. The launcher closed normally without starting either game.
+
+The Release install contains only `sampe.exe`. Its embedded runtime and the two private game copies passed local checks. The four-feature synthetic run used the installed launcher and pinned loader, restored all nine call sites and removed the temporary module. All 17 tests passed in Debug, Release and RelWithDebInfo, including preset validation, argument delivery to a stand-in client, registry restoration and embedded resource integrity. The launcher, intermediate module and archive checker passed native x86 PE inspection in each build. Real gameplay and an external server join through the preset remain untested.
+
 ## Optional runtime
 
 The [x86 ASI](RUNTIME.md) now connects four optional engine features to nine US 1.0 calls. Read-only inspection matched the private test copy. The synthetic x86 host loaded the module automatically with the pinned loader, exercised the adapters and restored all calls. A separate local D3D9 HAL test rendered before and after a test-owned reset. A private copy is staged outside the repository. No GTA or multiplayer session was run and release certification remains open.

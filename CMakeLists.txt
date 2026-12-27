@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(SAMPE VERSION 0.1.0 LANGUAGES CXX)
+project(SAMPE VERSION 0.1.0 LANGUAGES CXX RC)
 
 if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
    OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "X86")
@@ -20,7 +20,9 @@ target_include_directories(sampe_installation PUBLIC include)
 
 add_library(sampe-runtime MODULE src/runtime/window.cpp src/runtime/exports.def)
 target_link_libraries(sampe-runtime PRIVATE sampe_installation sampe_engine comctl32 user32)
-set_target_properties(sampe-runtime PROPERTIES PREFIX "" SUFFIX ".asi")
+set_target_properties(sampe-runtime PROPERTIES PREFIX "" SUFFIX ".asi"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/components"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/components")
 
 add_library(sampe_timing STATIC src/runtime/timing.cpp)
 target_include_directories(sampe_timing PUBLIC include)
@@ -39,15 +41,32 @@ add_library(sampe_server_query STATIC src/server_query.cpp)
 target_include_directories(sampe_server_query PUBLIC include)
 target_link_libraries(sampe_server_query PUBLIC ws2_32)
 
-add_executable(sampe WIN32 src/launcher.cpp)
-target_link_libraries(sampe PRIVATE sampe_installation sampe_settings ole32 shell32 uuid gdi32)
+set(runtime_rc "${CMAKE_CURRENT_BINARY_DIR}/runtime.rc")
+add_custom_command(OUTPUT "${runtime_rc}"
+    COMMAND "${CMAKE_COMMAND}" "-DPLUGIN=$<TARGET_FILE:sampe-runtime>" "-DOUTPUT=${runtime_rc}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/scripts/embed-runtime.cmake"
+    DEPENDS sampe-runtime scripts/embed-runtime.cmake docs/RUNTIME_NOTICES.md
+    VERBATIM)
+add_library(sampe_bundle STATIC src/bundled_runtime.cpp src/client_package.cpp)
+target_link_libraries(sampe_bundle PUBLIC sampe_installation sampe_settings)
+add_executable(sampe WIN32 src/launcher.cpp "${runtime_rc}")
+target_link_libraries(sampe PRIVATE sampe_bundle sampe_settings ole32 shell32 uuid gdi32)
 target_link_options(sampe PRIVATE /SUBSYSTEM:WINDOWS,6.01)
+install(TARGETS sampe RUNTIME DESTINATION .)
 
 add_executable(sampe-img-check src/img_check.cpp)
 target_link_libraries(sampe-img-check PRIVATE sampe_assets)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(package_tests tests/package_tests.cpp)
+    target_link_libraries(package_tests PRIVATE sampe_bundle)
+    add_test(NAME launcher.client_package COMMAND package_tests)
+    add_executable(bundle_tests tests/bundle_tests.cpp)
+    target_link_libraries(bundle_tests PRIVATE sampe_bundle)
+    add_test(NAME launcher.bundled_runtime COMMAND bundle_tests "$<TARGET_FILE:sampe>" "$<TARGET_FILE:sampe-runtime>")
+    add_test(NAME launcher.runtime_integrity COMMAND sampe --check-runtime)
+    set_tests_properties(launcher.bundled_runtime launcher.runtime_integrity PROPERTIES TIMEOUT 15)
     enable_language(ASM_MASM)
     add_executable(engine_host tests/game_layout.asm tests/engine_host.cpp)
     target_link_libraries(engine_host PRIVATE dinput8 dxguid)

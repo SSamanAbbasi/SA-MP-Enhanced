@@ -13,29 +13,41 @@ struct Hash {
         if (handle) BCryptDestroyHash(handle);
         if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
     }
+    bool start() {
+        return BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) >= 0 &&
+            BCryptCreateHash(algorithm, &handle, nullptr, 0, nullptr, 0, 0) >= 0;
+    }
+    bool matches(std::string_view expected) {
+        std::array<UCHAR, 32> digest{};
+        if (BCryptFinishHash(handle, digest.data(), 32, 0) < 0) return false;
+        constexpr char hex[] = "0123456789abcdef";
+        std::string result;
+        for (auto byte : digest) {
+            result += hex[byte >> 4];
+            result += hex[byte & 15];
+        }
+        return result == expected;
+    }
 };
+}
 
-bool matches(const std::filesystem::path& path, const std::string& expected) {
+bool matches_bytes(std::span<const unsigned char> bytes, std::string_view expected) {
+    Hash hash;
+    return hash.start() && BCryptHashData(hash.handle, const_cast<PUCHAR>(bytes.data()),
+        static_cast<ULONG>(bytes.size()), 0) >= 0 && hash.matches(expected);
+}
+
+bool matches_file(const std::filesystem::path& path, std::string_view expected) {
     std::ifstream input(path, std::ios::binary);
     Hash hash;
-    if (!input || BCryptOpenAlgorithmProvider(&hash.algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0 ||
-        BCryptCreateHash(hash.algorithm, &hash.handle, nullptr, 0, nullptr, 0, 0) < 0) return false;
+    if (!input || !hash.start()) return false;
     std::array<UCHAR, 65536> buffer;
     while (input) {
         input.read(reinterpret_cast<char*>(buffer.data()), buffer.size());
         if (input.gcount() && BCryptHashData(hash.handle, buffer.data(),
             static_cast<ULONG>(input.gcount()), 0) < 0) return false;
     }
-    std::array<UCHAR, 32> digest{};
-    if (!input.eof() || input.bad() || BCryptFinishHash(hash.handle, digest.data(), 32, 0) < 0) return false;
-    constexpr char hex[] = "0123456789abcdef";
-    std::string result;
-    for (auto byte : digest) {
-        result += hex[byte >> 4];
-        result += hex[byte & 15];
-    }
-    return result == expected;
-}
+    return input.eof() && !input.bad() && hash.matches(expected);
 }
 
 Preflight check_resources(const std::filesystem::path& game, const std::filesystem::path& profile) {
@@ -58,7 +70,7 @@ Preflight check_resources(const std::filesystem::path& game, const std::filesyst
         if (!file.read(line.data(), 64) || file.get() != '\n' ||
             line.find_first_not_of("0123456789abcdef") != std::string::npos)
             return {false, L"Invalid private binary profile."};
-        if (!matches(game / name, line))
+        if (!matches_file(game / name, line))
             return {false, std::wstring(L"Private profile mismatch or read failure: ") + name};
     }
     return {true, L"Resources present. Three files match the private test profile."};

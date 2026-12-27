@@ -35,5 +35,10 @@ jobs:
         run: |
           $build = 'build/${{ matrix.configuration }}'
           ./scripts/audit-pe.ps1 -Path "$build/sampe.exe" -RequireX86
-          ./scripts/audit-pe.ps1 -Path "$build/sampe-runtime.asi" -RequireX86
+          ./scripts/audit-pe.ps1 -Path "$build/components/sampe-runtime.asi" -RequireX86
           ./scripts/audit-pe.ps1 -Path "$build/sampe-img-check.exe" -RequireX86
+          cmake --install $build --prefix "$build/package"
+          if ($LASTEXITCODE) { throw 'Launcher packaging failed' }
+          if (@(Get-ChildItem "$build/package" -Force).Count -ne 1) { throw 'Unexpected launcher sidecar' }
+          $check = Start-Process "$build/package/sampe.exe" -ArgumentList '--check-runtime' -PassThru -Wait -WindowStyle Hidden
+          if ($check.ExitCode) { throw 'Standalone launcher failed runtime check' }

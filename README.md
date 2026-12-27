@@ -17,6 +17,11 @@ Use Visual Studio 2022 Build Tools with MSVC 14.44 x86, Windows SDK 10.0.19041.0
 
 In the launcher, select the GTA folder to see which GTA and SA-MP binaries are present and whether their headers match the expected architecture.
 
+Run `cmake --install build/Release --prefix build/Release/package` to install a single
+`sampe.exe` with its [offline runtime](docs/RUNTIME.md) embedded. The four runtime
+options apply to **Start offline** only. The optional [private package](docs/RUNTIME.md#private-client-package)
+adds a server preset and uses a separate copy of the original multiplayer client.
+
 ## Local test connection
 
 Select the installation already configured in the original SA-MP launcher. Enter
