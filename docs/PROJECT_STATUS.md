@@ -1,5 +1,9 @@
 # Project status
 
+## Optional runtime
+
+The [x86 window module](RUNTIME.md) implements opt-in Alt+F4 dispatch and owner-only mouse capture release. The separate timing library remains offline. All 12 tests passed locally in Debug and Release, including a synthetic ANSI host loading the module. Ten consecutive Release host runs passed. The game directory was left unchanged. No live session was run.
+
 ## Core checks and patch research
 
 See the [patch catalog](PATCH_CATALOG.md). All ten Debug and Release tests passed locally and both output tools passed native x86 audits. Read-only checks matched the private test profile, accepted 87 loose DFF/TXD files and checked 23,526 records in 99 active maps. Four maps lacked supported sections. No new gameplay or Windows 7 run was made.

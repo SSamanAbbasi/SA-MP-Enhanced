@@ -2,6 +2,8 @@
 
 ## Core patch work
 
+Verify the [runtime](RUNTIME.md) loader callback, game window and shutdown response during the deferred local session. Compare each flag independently with the original client. Confirm actual timer inputs and reset boundaries before considering a game binding. Leave the offline clock out of multiplayer.
+
 Reproduce the system-key shutdown case independently of cleanup failures. Measure private profile latency and peak memory on x86. Extend the read-only asset tests to binary IPL and unsupported text sections. Keep gameplay validation deferred until the local test window.
 
 ## Phase 02

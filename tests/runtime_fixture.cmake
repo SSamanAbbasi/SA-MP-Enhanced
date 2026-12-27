@@ -1,0 +1,22 @@
+# This sandbox contains only build products, never a game installation.
+string(RANDOM LENGTH 14 nonce)
+set(dir "${CMAKE_CURRENT_BINARY_DIR}/runtime-${nonce}")
+file(MAKE_DIRECTORY "${dir}/models" "${dir}/anim" "${dir}/data" "${dir}/SAMP")
+file(COPY_FILE "${HOST}" "${dir}/gta_sa.exe")
+file(COPY_FILE "${HOST}" "${dir}/samp.exe")
+file(COPY_FILE "${PLUGIN}" "${dir}/samp.dll")
+file(COPY_FILE "${PLUGIN}" "${dir}/SilentPatchSA.asi")
+foreach(resource IN ITEMS data/gta.dat models/gta3.img models/gta_int.img models/player.img
+        anim/anim.img samp.saa SAMP/SAMP.img SAMP/SAMPCOL.img)
+    file(WRITE "${dir}/${resource}" "fixture")
+endforeach()
+file(SHA256 "${HOST}" host_hash)
+file(SHA256 "${PLUGIN}" module_hash)
+file(CONFIGURE OUTPUT "${dir}/profile" CONTENT "${host_hash}\n${module_hash}\n${host_hash}\n" NEWLINE_STYLE LF)
+file(CONFIGURE OUTPUT "${dir}/wrong" CONTENT "${module_hash}\n${module_hash}\n${host_hash}\n" NEWLINE_STYLE LF)
+execute_process(COMMAND "${dir}/gta_sa.exe" "${PLUGIN}" "${dir}/profile" "${dir}/wrong"
+    "${dir}/SilentPatchSA.asi" WORKING_DIRECTORY "${dir}" RESULT_VARIABLE result TIMEOUT 12)
+file(REMOVE_RECURSE "${dir}")
+if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "Synthetic game window check failed: ${result}")
+endif()

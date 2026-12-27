@@ -64,13 +64,15 @@ Preflight check_resources(const std::filesystem::path& game, const std::filesyst
     return {true, L"Resources present. Three files match the private test profile."};
 }
 
-Preflight launch_preflight(const std::filesystem::path& game) {
+Preflight launch_preflight(const std::filesystem::path& game, bool require_profile) {
     std::wstring path(32768, L'\0');
     const DWORD length = GetEnvironmentVariableW(L"SAMPE_LOCAL_PROFILE", path.data(),
         static_cast<DWORD>(path.size()));
     if (length >= path.size() || (!length && GetLastError() != ERROR_ENVVAR_NOT_FOUND))
         return {false, L"Invalid SAMPE_LOCAL_PROFILE."};
     path.resize(length);
+    if (require_profile && path.empty())
+        return {false, L"Runtime corrections require a private binary profile."};
     if (length && !std::filesystem::path(path).is_absolute())
         return {false, L"Select an absolute private profile path."};
     return check_resources(game, path);

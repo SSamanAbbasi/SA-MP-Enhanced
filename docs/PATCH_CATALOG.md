@@ -4,10 +4,14 @@
 
 ## Reproduce the checks
 
+The [optional x86 runtime](RUNTIME.md) handles two narrow window cases. Its standalone clock arithmetic remains disconnected from gameplay.
+
 Run `./scripts/check-catalog.ps1` and `./scripts/build.ps1 -Configuration Release -Test`. CI checks the registry and runs the same native tests on synthetic data.
 
 | Coverage | Automated evidence | Limit |
 | --- | --- | --- |
+| GTA-002, TIM-002 | runtime.window loads the actual ASI in a synthetic host and exercises close dispatch, focus, conflicts and teardown | Game behavior pending |
+| TIM-009 | runtime.timing replays fractional and mixed frame durations | Offline library only |
 | WIN-005 | installation.inspect rejects the managed PE fixture previously accepted as native | Header validation cannot certify origin |
 | WIN-011, MAP-011 | tests/active-maps.ps1 exercises declaration order, inactive duplicates, Unicode paths, missing maps, traversal rejection and immediate fixture removal | Offline tools only |
 | WIN-014, GTA-001, R5-001 | installation.preflight tests changed binaries, malformed profile and missing or empty files | Eight presence/read checks, optional hash comparison. No runtime monitoring |

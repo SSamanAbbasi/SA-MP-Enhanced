@@ -5,6 +5,7 @@
 /game-test/
 *.exe
 *.dll
+*.asi
 *.pdb
 *.dmp
 *.sha256

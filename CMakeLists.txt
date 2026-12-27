@@ -18,6 +18,13 @@ add_library(sampe_installation STATIC src/installation.cpp src/preflight.cpp)
 target_link_libraries(sampe_installation PUBLIC bcrypt)
 target_include_directories(sampe_installation PUBLIC include)
 
+add_library(sampe-runtime MODULE src/runtime/window.cpp src/runtime/exports.def)
+target_link_libraries(sampe-runtime PRIVATE sampe_installation comctl32 user32)
+set_target_properties(sampe-runtime PROPERTIES PREFIX "" SUFFIX ".asi")
+
+add_library(sampe_timing STATIC src/runtime/timing.cpp)
+target_include_directories(sampe_timing PUBLIC include)
+
 add_library(sampe_settings STATIC src/settings.cpp)
 target_include_directories(sampe_settings PUBLIC include)
 target_link_libraries(sampe_settings PUBLIC advapi32)
@@ -38,6 +45,15 @@ target_link_libraries(sampe-img-check PRIVATE sampe_assets)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(timing_tests tests/timing_tests.cpp)
+    target_link_libraries(timing_tests PRIVATE sampe_timing)
+    add_test(NAME runtime.timing COMMAND timing_tests)
+    add_executable(runtime_host tests/runtime_host.cpp)
+    target_link_libraries(runtime_host PRIVATE user32)
+    add_test(NAME runtime.window COMMAND ${CMAKE_COMMAND}
+        "-DHOST=$<TARGET_FILE:runtime_host>" "-DPLUGIN=$<TARGET_FILE:sampe-runtime>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime_fixture.cmake")
+    set_tests_properties(runtime.window PROPERTIES TIMEOUT 20)
     add_executable(map_tests tests/map_tests.cpp)
     target_link_libraries(map_tests PRIVATE sampe_assets)
     add_test(NAME assets.maps COMMAND map_tests)

@@ -9,5 +9,5 @@ struct Preflight {
 };
 
 Preflight check_resources(const std::filesystem::path& game, const std::filesystem::path& profile);
-Preflight launch_preflight(const std::filesystem::path& game);
+Preflight launch_preflight(const std::filesystem::path& game, bool require_profile = false);
 }

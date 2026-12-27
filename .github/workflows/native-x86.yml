@@ -35,4 +35,5 @@ jobs:
         run: |
           $build = 'build/${{ matrix.configuration }}'
           ./scripts/audit-pe.ps1 -Path "$build/sampe.exe" -RequireX86
+          ./scripts/audit-pe.ps1 -Path "$build/sampe-runtime.asi" -RequireX86
           ./scripts/audit-pe.ps1 -Path "$build/sampe-img-check.exe" -RequireX86
