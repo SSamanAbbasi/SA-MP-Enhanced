@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <fstream>
 
 namespace sampe {
@@ -33,13 +34,28 @@ BinaryStatus inspect_binary(const std::filesystem::path& path, bool require_dll)
     if (!input.read(reinterpret_cast<char*>(&header), sizeof(header)) ||
         header.Signature != IMAGE_NT_SIGNATURE ||
         header.FileHeader.Machine != IMAGE_FILE_MACHINE_I386 ||
+        header.FileHeader.NumberOfSections == 0 ||
+        header.FileHeader.NumberOfSections > 96 ||
         header.FileHeader.SizeOfOptionalHeader < sizeof(IMAGE_OPTIONAL_HEADER32) ||
         header.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC ||
         !(header.FileHeader.Characteristics & IMAGE_FILE_EXECUTABLE_IMAGE) ||
         ((header.FileHeader.Characteristics & IMAGE_FILE_DLL) != 0) != require_dll) {
         return BinaryStatus::unsupported;
     }
-    return BinaryStatus::x86_candidate;
+
+    const auto section_offset = static_cast<std::streamoff>(dos.e_lfanew) +
+        sizeof(DWORD) + sizeof(IMAGE_FILE_HEADER) + header.FileHeader.SizeOfOptionalHeader;
+    input.seekg(static_cast<std::streamoff>(section_offset));
+    constexpr BYTE hoodlum[IMAGE_SIZEOF_SHORT_NAME]{'.', 'H', 'O', 'O', 'D', 'L', 'U', 'M'};
+    bool has_known_modification = false;
+    for (WORD index = 0; index < header.FileHeader.NumberOfSections; ++index) {
+        IMAGE_SECTION_HEADER section{};
+        if (!input.read(reinterpret_cast<char*>(&section), sizeof(section))) {
+            return BinaryStatus::unsupported;
+        }
+        has_known_modification |= std::ranges::equal(section.Name, hoodlum);
+    }
+    return has_known_modification ? BinaryStatus::known_modified : BinaryStatus::x86_candidate;
 }
 
 std::array<BinaryResult, 3> inspect_installation(const std::filesystem::path& directory) {
@@ -55,6 +71,7 @@ std::wstring_view status_text(BinaryStatus status) {
     case BinaryStatus::missing: return L"Missing";
     case BinaryStatus::unreadable: return L"Cannot read file";
     case BinaryStatus::unsupported: return L"Invalid or unsupported PE32 header";
+    case BinaryStatus::known_modified: return L"Modified executable (.HOODLUM)";
     case BinaryStatus::x86_candidate: return L"x86 PE32 header detected; origin unverified";
     }
     return L"Unknown";

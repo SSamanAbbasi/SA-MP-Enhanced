@@ -2,5 +2,6 @@
 
 ## Phase 02
 
-1. Obtain a legally supplied unmodified GTA San Andreas 1.0 US executable and the original SA-MP 0.3.7-R5-1 launcher and DLL. Record exact provenance and approved hashes privately.
-2. Verify all three binaries against the approved manifest. Repeat verification before and after the first controlled launch in Phase 03.
+1. Locate a legally supplied, unmodified GTA San Andreas 1.0 US executable from original media and verify its version and provenance.
+2. Review the archived R5-1 candidates and their recorded source evidence. When all three originals have established provenance, record approved hashes privately and verify the test installation with the approved manifest.
+3. Repeat verification before and after the controlled launch in Phase 03.

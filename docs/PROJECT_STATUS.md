@@ -1,13 +1,14 @@
 # Project status
 
-Phase 01 is complete. The independently usable installation inspector and IMG directory validator are on `feature/native-x86-foundation`. Phase 02 is open pending verified original game and multiplayer binaries. See the [20-phase roadmap](../PLANS.md).
+Phase 01 is complete. The independently usable installation inspector and IMG directory validator are on `feature/native-x86-foundation`. Phase 02 has recovered two archived R5-1 candidates. The approved installation still needs an original GTA 1.0 US executable and documented provenance for all three binaries. See the [20-phase roadmap](../PLANS.md).
 
 | Area | Evidence |
 |---|---|
 | Toolchain | Reused VS 2022 Build Tools with MSVC 19.44, SDK 10.0.19041.0, CMake 4.4.3, and Ninja 1.13.2. |
 | Local builds | Debug, Release, and RelWithDebInfo compiled as native x86. Both CTest cases passed in each configuration. |
 | Release PE | Launcher is native I386 PE32 with Windows subsystem version 6.01, ASLR, and DEP. Its direct dependencies are KERNEL32, USER32, GDI32, and OLE32. PE metadata and direct dependencies alone cannot establish Windows 7 compatibility. |
-| Installation | Original binaries required for launch certification are unavailable. The observed GTA executable has a HOODLUM modification marker, and SA-MP binaries are missing. Five observed hashes matched after development. |
+| GTA installation | The supplied GTA executable has a HOODLUM modification marker, now surfaced in the launcher's installation report. Five observed hashes matched after development. |
+| SA-MP archive | Recovered `samp.exe` and `samp.dll` by static extraction. Both passed the x86 PE32 and executable/DLL role checks. The archived installer is unsigned and matched checksums published by two community sources. Private evidence is outside the repository. [Archive](https://github.com/Struptos/sa-mp-archive) · [SHA-256 source](https://sanandreasstories.com/community/files/file/14-sa-mp-037-r5-1/) · [Second checksum source](https://samp.romzes.com/) |
 | Assets | Synthetic IMG v2 directory tests and read-only validation of eight supplied IMG archives passed, covering 21,058 entries. Model, texture, collision payloads and in-game loading are untested. |
 | Windows | Local build, automated tests, and a hidden launcher startup smoke test passed on Windows 11 build 22631. Interactive UI and the mandatory Windows runtime matrix remain open. |
 | Multiplayer | Game startup, direct connection, server browsing, and runtime fixes remain unverified. |
