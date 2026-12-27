@@ -12,6 +12,7 @@ namespace {
 constexpr std::size_t max_ports = 8;
 constexpr DWORD max_path_chars = 32768;
 constexpr wchar_t directory_name[] = L"InstallationDirectory";
+constexpr wchar_t player_name_value[] = L"PlayerName";
 
 const wchar_t* value_name(PortList list) {
     return list == PortList::recent ? L"RecentLocalPorts" : L"FavoriteLocalPorts";
@@ -106,6 +107,44 @@ bool forget_favorite(unsigned port, const wchar_t* key) {
         return true;
     }
     return write_ports(PortList::favorites, ports, key);
+}
+
+bool valid_player_name(std::wstring_view name) {
+    if (name.size() < 3 || name.size() > player_name_limit) {
+        return false;
+    }
+    return std::ranges::all_of(name, [](wchar_t character) {
+        constexpr std::wstring_view punctuation = L"[]()$@._=";
+        return (character >= L'0' && character <= L'9') ||
+            (character >= L'a' && character <= L'z') ||
+            (character >= L'A' && character <= L'Z') ||
+            punctuation.find(character) != std::wstring_view::npos;
+    });
+}
+
+std::wstring load_player_name(const wchar_t* key) {
+    std::array<wchar_t, player_name_limit + 1> buffer{};
+    DWORD bytes = sizeof(buffer);
+    if (RegGetValueW(HKEY_CURRENT_USER, key, player_name_value, RRF_RT_REG_SZ, nullptr,
+            buffer.data(), &bytes) != ERROR_SUCCESS || bytes < sizeof(wchar_t) ||
+        bytes > sizeof(buffer) || bytes % sizeof(wchar_t) != 0) {
+        return {};
+    }
+    const std::wstring_view name(buffer.data(), bytes / sizeof(wchar_t) - 1);
+    return valid_player_name(name) ? std::wstring(name) : std::wstring{};
+}
+
+PlayerNameResult save_player_name(std::wstring_view name, const wchar_t* key) {
+    if (!valid_player_name(name)) {
+        return PlayerNameResult::invalid;
+    }
+    const std::wstring terminated(name);
+    const auto bytes = static_cast<DWORD>((terminated.size() + 1) * sizeof(wchar_t));
+    if (RegSetKeyValueW(HKEY_CURRENT_USER, key, player_name_value, REG_SZ,
+            terminated.c_str(), bytes) != ERROR_SUCCESS) {
+        return PlayerNameResult::write_failed;
+    }
+    return PlayerNameResult::saved;
 }
 
 } // namespace sampe

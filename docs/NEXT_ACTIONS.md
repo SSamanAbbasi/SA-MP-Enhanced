@@ -15,6 +15,7 @@ no available Windows 7 SP1 x86 test guest or verified installation medium.
 
 ## Phase 05
 
-The local installation path, recent launches, and favorites now persist.
-Continue with nickname settings and validate the settings controls and recovery
-in the next interactive test session.
+The installation path, recent launches, favorites, and nickname are implemented
+and tested automatically. In the next interactive test session, verify that a
+changed nickname appears in a new loopback join and that settings survive
+closing and reopening the launcher.

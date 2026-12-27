@@ -20,6 +20,7 @@ constexpr int recent_id = 104;
 constexpr int favorites_id = 105;
 constexpr int favorite_id = 106;
 constexpr int port_id = 107;
+constexpr int save_name_id = 108;
 
 std::wstring control_text(HWND control) {
     const int length = GetWindowTextLengthW(control);
@@ -31,7 +32,7 @@ std::wstring control_text(HWND control) {
 bool matches_registered_game(const std::filesystem::path& directory) {
     std::wstring installed_path(32768, L'\0');
     DWORD bytes = static_cast<DWORD>(installed_path.size() * sizeof(wchar_t));
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\SAMP", L"gta_sa_exe",
+    if (RegGetValueW(HKEY_CURRENT_USER, sampe::samp_key, L"gta_sa_exe",
             RRF_RT_REG_SZ, nullptr, installed_path.data(), &bytes) != ERROR_SUCCESS) {
         return false;
     }
@@ -57,6 +58,9 @@ struct Window {
     HWND label{};
     HWND browse{};
     HWND inspect{};
+    HWND name_label{};
+    HWND player_name{};
+    HWND save_name{};
     HWND port_label{};
     HWND port{};
     HWND connect{};
@@ -84,13 +88,16 @@ struct Window {
         MoveWindow(directory, 20, 44, right - 124, 26, TRUE);
         MoveWindow(browse, right - 94, 44, 94, 26, TRUE);
         MoveWindow(inspect, 20, 82, 132, 28, TRUE);
-        MoveWindow(port_label, 20, 129, 115, 21, TRUE);
-        MoveWindow(port, 140, 124, 77, 26, TRUE);
-        MoveWindow(connect, 229, 124, 155, 28, TRUE);
-        MoveWindow(recent, 20, 163, 126, 158, TRUE);
-        MoveWindow(favorites, 154, 163, 126, 158, TRUE);
-        MoveWindow(favorite, 288, 162, 150, 28, TRUE);
-        MoveWindow(results, 20, 202, right - 20, area.bottom - 222, TRUE);
+        MoveWindow(name_label, 20, 128, 115, 21, TRUE);
+        MoveWindow(player_name, 140, 123, 140, 26, TRUE);
+        MoveWindow(save_name, 288, 122, 150, 28, TRUE);
+        MoveWindow(port_label, 20, 167, 115, 21, TRUE);
+        MoveWindow(port, 140, 162, 77, 26, TRUE);
+        MoveWindow(connect, 229, 162, 155, 28, TRUE);
+        MoveWindow(recent, 20, 201, 126, 158, TRUE);
+        MoveWindow(favorites, 154, 201, 126, 158, TRUE);
+        MoveWindow(favorite, 288, 200, 150, 28, TRUE);
+        MoveWindow(results, 20, 240, right - 20, area.bottom - 260, TRUE);
     }
 
     static void populate_ports(HWND combo, PCWSTR label, const std::vector<unsigned>& ports) {
@@ -124,6 +131,7 @@ struct Window {
     void restore_settings() {
         const auto settings = sampe::load_settings();
         SetWindowTextW(directory, settings.directory.c_str());
+        SetWindowTextW(player_name, sampe::load_player_name().c_str());
         if (!settings.recent.empty()) {
             SetWindowTextW(port, std::to_wstring(settings.recent.front()).c_str());
         }
@@ -131,6 +139,25 @@ struct Window {
         if (!settings.directory.empty()) {
             audit();
         }
+    }
+
+    bool apply_player_name() const {
+        const auto text = control_text(player_name);
+        if (!text.empty() && text == sampe::load_player_name()) {
+            return true;
+        }
+        switch (sampe::save_player_name(text)) {
+        case sampe::PlayerNameResult::saved:
+            return true;
+        case sampe::PlayerNameResult::invalid:
+            SetWindowTextW(results, L"Enter 3 to 20 characters using letters A–Z, digits, or []()$@._=.");
+            SetFocus(player_name);
+            return false;
+        case sampe::PlayerNameResult::write_failed:
+            SetWindowTextW(results, L"Could not save your player name to the original SA-MP settings.");
+            return false;
+        }
+        return false;
     }
 
     void select_port(HWND combo) const {
@@ -238,6 +265,9 @@ struct Window {
                 L"GTA executable. Select its configured folder or correct the path in SA-MP.");
             return;
         }
+        if (interactive && !apply_player_name()) {
+            return;
+        }
 
         const auto launcher = game / L"samp.exe";
         std::wstring arguments = L"\"" + launcher.wstring() + L"\" 127.0.0.1:" +
@@ -283,6 +313,10 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
             0, WS_EX_CLIENTEDGE);
         window->browse = window->control(WS_TABSTOP, L"BUTTON", L"&Browse…", browse_id);
         window->inspect = window->control(WS_TABSTOP, L"BUTTON", L"&Check installation", inspect_id);
+        window->name_label = window->control(0, L"STATIC", L"Player name");
+        window->player_name = window->control(WS_TABSTOP | ES_AUTOHSCROLL, L"EDIT", L"",
+            0, WS_EX_CLIENTEDGE);
+        window->save_name = window->control(WS_TABSTOP, L"BUTTON", L"Save &name", save_name_id);
         window->port_label = window->control(0, L"STATIC", L"127.0.0.1 port");
         window->port = window->control(WS_TABSTOP | ES_NUMBER, L"EDIT", L"7777", port_id, WS_EX_CLIENTEDGE);
         window->connect = window->control(WS_TABSTOP, L"BUTTON", L"Connect &locally", connect_id);
@@ -293,15 +327,17 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
             ES_READONLY | ES_AUTOVSCROLL, L"EDIT",
             L"Choose a folder to check its GTA and SA-MP files.", 0, WS_EX_CLIENTEDGE);
         if (!window->label || !window->directory || !window->browse ||
-            !window->inspect || !window->port_label || !window->port || !window->connect ||
+            !window->inspect || !window->name_label || !window->player_name || !window->save_name ||
+            !window->port_label || !window->port || !window->connect ||
             !window->recent || !window->favorites || !window->favorite || !window->results) {
             return -1;
         }
         SendMessageW(window->directory, EM_SETLIMITTEXT, 32767, 0);
+        SendMessageW(window->player_name, EM_SETLIMITTEXT, sampe::player_name_limit, 0);
         SendMessageW(window->port, EM_SETLIMITTEXT, 5, 0);
         return 0;
     case WM_GETMINMAXINFO:
-        reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {480, 315};
+        reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {480, 370};
         return 0;
     case WM_SIZE:
         window->layout();
@@ -310,6 +346,11 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
         switch (LOWORD(wparam)) {
         case browse_id: window->choose_directory(); return 0;
         case inspect_id: window->audit(true); return 0;
+        case save_name_id:
+            if (window->apply_player_name()) {
+                SetWindowTextW(window->results, L"Player name saved for SA-MP.");
+            }
+            return 0;
         case connect_id: window->connect_local(); return 0;
         case port_id:
             if (HIWORD(wparam) == EN_CHANGE && window->favorite) {
@@ -348,7 +389,7 @@ int run_launcher(HINSTANCE instance, int show, PCWSTR test_directory, PCWSTR tes
     window.interactive = !test_directory;
     const auto hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, name,
         L"SA-MP Enhanced · Installation", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-        CW_USEDEFAULT, CW_USEDEFAULT, 650, 400, nullptr, nullptr, instance, &window);
+        CW_USEDEFAULT, CW_USEDEFAULT, 650, 440, nullptr, nullptr, instance, &window);
     if (!hwnd) {
         return 1;
     }

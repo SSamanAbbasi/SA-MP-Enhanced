@@ -22,8 +22,12 @@ In the launcher, select the GTA folder to see which GTA and SA-MP binaries are p
 Select the installation already configured in the original SA-MP launcher. Enter
 the server port and choose **Connect locally**. Enhanced opens the original
 `samp.exe` with the address `127.0.0.1:<port>` and the game displays connection
-status. Enhanced uses the existing SA-MP nickname and leaves user settings to
-the original launcher.
+status.
+
+The **Player name** field loads your existing SA-MP nickname. **Save name**
+updates it for both launchers. **Connect locally** also saves the displayed name
+before opening the original launcher. Use 3 to 20 ASCII letters, digits, or
+`[]()$@._=`.
 
 Enhanced remembers the selected installation and up to eight recently launched
 local ports for your Windows account. Choose a port from **Recent ports** or

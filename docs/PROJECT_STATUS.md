@@ -2,10 +2,12 @@
 
 Phase 01 is complete. Phase 03 passed on the owner-approved local test baseline. Phase 02 release provenance still needs an original GTA 1.0 US executable and documented provenance for all three binaries. See the [20-phase roadmap](../PLANS.md).
 
-Phase 04's guest test is deferred pending a Windows 7 SP1 x86 system. Phase 05 now
-has independent storage for the installation path, favorites, and recent local
-launches. Automated tests cover persistence, bounds, ordering, and recovery from
-invalid saved values. The new settings UI awaits an interactive test.
+Phase 04's guest test is deferred pending a Windows 7 SP1 x86 system. Phase 05
+implementation and automated tests are complete. Enhanced stores the installation
+path, favorites, and recent local launches, and reads and updates the nickname
+used by the original launcher. Automated tests cover persistence, ordering,
+validation, and recovery from invalid saved values. Interactive settings and
+live nickname tests are deferred.
 
 | Area | Evidence |
 |---|---|
