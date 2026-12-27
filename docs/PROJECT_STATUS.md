@@ -9,6 +9,12 @@ used by the original launcher. Automated tests cover persistence, ordering,
 validation, and recovery from invalid saved values. Interactive settings and
 live nickname tests are deferred.
 
+Phase 06 implementation and automated verification are complete. The native
+query library decodes SA-MP server information over UDP, with a bounded reply
+buffer, a monotonic timeout and cancellation before or during a request. Tests
+use a synthetic loopback server. Live server validation and server-browser
+integration remain open.
+
 | Area | Evidence |
 |---|---|
 | Toolchain | Reused VS 2022 Build Tools with MSVC 19.44, SDK 10.0.19041.0, CMake 4.4.3, and Ninja 1.13.2. |

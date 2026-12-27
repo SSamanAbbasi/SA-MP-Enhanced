@@ -19,3 +19,15 @@ The installation path, recent launches, favorites, and nickname are implemented
 and tested automatically. In the next interactive test session, verify that a
 changed nickname appears in a new loopback join and that settings survive
 closing and reopening the launcher.
+
+## Phase 06
+
+The reusable query engine and synthetic loopback tests are complete. During live
+testing, compare the information returned by an authorized SA-MP or open.mp server
+against its actual name, mode, language and player counts.
+
+## Phase 07
+
+Integrate `sampe_server_query` into the server browser using background workers.
+Limit concurrent refreshes and cancel pending requests when refreshing again or
+closing the browser.
