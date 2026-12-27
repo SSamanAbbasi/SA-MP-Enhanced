@@ -1,6 +1,7 @@
 #include "sampe/installation.hpp"
 
 #include <windows.h>
+#include <shellapi.h>
 #include <shobjidl.h>
 #include <wrl/client.h>
 
@@ -12,6 +13,50 @@ using Microsoft::WRL::ComPtr;
 
 constexpr int browse_id = 101;
 constexpr int inspect_id = 102;
+constexpr int connect_id = 103;
+
+std::wstring control_text(HWND control) {
+    const int length = GetWindowTextLengthW(control);
+    std::wstring text(static_cast<size_t>(length) + 1, L'\0');
+    text.resize(static_cast<size_t>(GetWindowTextW(control, text.data(), length + 1)));
+    return text;
+}
+
+unsigned parse_port(std::wstring_view text) {
+    if (text.empty() || text.size() > 5) {
+        return 0;
+    }
+    unsigned port = 0;
+    for (const wchar_t digit : text) {
+        if (digit < L'0' || digit > L'9') {
+            return 0;
+        }
+        port = port * 10 + static_cast<unsigned>(digit - L'0');
+    }
+    return port <= 65535 ? port : 0;
+}
+
+bool matches_registered_game(const std::filesystem::path& directory) {
+    std::wstring installed_path(32768, L'\0');
+    DWORD bytes = static_cast<DWORD>(installed_path.size() * sizeof(wchar_t));
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\SAMP", L"gta_sa_exe",
+            RRF_RT_REG_SZ, nullptr, installed_path.data(), &bytes) != ERROR_SUCCESS) {
+        return false;
+    }
+    installed_path.resize(std::char_traits<wchar_t>::length(installed_path.c_str()));
+    const std::filesystem::path registered(installed_path);
+    if (!registered.is_absolute()) {
+        return false;
+    }
+    std::error_code error;
+    const auto resolved = std::filesystem::canonical(registered, error);
+    if (error) {
+        return false;
+    }
+    const auto expected = std::filesystem::canonical(directory / L"gta_sa.exe", error);
+    return !error && CompareStringOrdinal(resolved.c_str(), -1, expected.c_str(), -1, TRUE)
+        == CSTR_EQUAL;
+}
 
 struct Window {
     HWND parent{};
@@ -20,6 +65,10 @@ struct Window {
     HWND label{};
     HWND browse{};
     HWND inspect{};
+    HWND port_label{};
+    HWND port{};
+    HWND connect{};
+    bool connection_started{};
 
     HWND control(DWORD style, PCWSTR type, PCWSTR text, int id = 0, DWORD extended = 0) const {
         const auto child = CreateWindowExW(extended, type, text, WS_CHILD | WS_VISIBLE | style,
@@ -38,7 +87,10 @@ struct Window {
         MoveWindow(directory, 20, 44, right - 124, 26, TRUE);
         MoveWindow(browse, right - 94, 44, 94, 26, TRUE);
         MoveWindow(inspect, 20, 82, 132, 28, TRUE);
-        MoveWindow(results, 20, 124, right - 20, area.bottom - 144, TRUE);
+        MoveWindow(port_label, 20, 129, 115, 21, TRUE);
+        MoveWindow(port, 140, 124, 77, 26, TRUE);
+        MoveWindow(connect, 229, 124, 155, 28, TRUE);
+        MoveWindow(results, 20, 165, right - 20, area.bottom - 185, TRUE);
     }
 
     void choose_directory() const {
@@ -64,9 +116,7 @@ struct Window {
     }
 
     void audit() const {
-        const int length = GetWindowTextLengthW(directory);
-        std::wstring path(static_cast<size_t>(length) + 1, L'\0');
-        path.resize(static_cast<size_t>(GetWindowTextW(directory, path.data(), length + 1)));
+        const auto path = control_text(directory);
         std::error_code error;
         if (path.empty() || !std::filesystem::is_directory(path, error)) {
             SetWindowTextW(results, L"Select an existing installation folder.");
@@ -80,8 +130,61 @@ struct Window {
         }
         report.append(L"\r\nRequired for multiplayer: original GTA San Andreas 1.0 US "
             L"and original SA-MP 0.3.7-R5-1.\r\n"
-            L"Multiplayer launch is unavailable in this development build.");
+            L"Local test connects to 127.0.0.1 using the existing SA-MP installation.");
         SetWindowTextW(results, report.c_str());
+    }
+
+    void connect_local() {
+        connection_started = false;
+        const unsigned server_port = parse_port(control_text(port));
+        if (!server_port) {
+            SetWindowTextW(results, L"Enter a local server port from 1 to 65535.");
+            return;
+        }
+        std::error_code error;
+        const std::filesystem::path selected(control_text(directory));
+        if (selected.empty() || !std::filesystem::is_directory(selected, error)) {
+            SetWindowTextW(results, L"Select an existing installation folder.");
+            return;
+        }
+        const auto game = std::filesystem::canonical(selected, error);
+        if (error) {
+            SetWindowTextW(results, L"Could not resolve the selected installation folder.");
+            return;
+        }
+        const auto files = sampe::inspect_installation(game);
+        using sampe::BinaryStatus;
+        if ((files[0].status != BinaryStatus::x86_candidate &&
+                files[0].status != BinaryStatus::known_modified) ||
+            files[1].status != BinaryStatus::x86_candidate ||
+            files[2].status != BinaryStatus::x86_candidate) {
+            audit();
+            return;
+        }
+        if (!matches_registered_game(game)) {
+            SetWindowTextW(results, L"The original SA-MP launcher is configured for a different "
+                L"GTA executable. Select its configured folder or correct the path in SA-MP.");
+            return;
+        }
+
+        const auto launcher = game / L"samp.exe";
+        std::wstring arguments = L"\"" + launcher.wstring() + L"\" 127.0.0.1:" +
+            std::to_wstring(server_port);
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        PROCESS_INFORMATION process{};
+        if (!CreateProcessW(launcher.c_str(), arguments.data(), nullptr, nullptr, FALSE, 0,
+                nullptr, game.c_str(), &startup, &process)) {
+            const auto message = L"Could not open the original SA-MP launcher. Windows error " +
+                std::to_wstring(GetLastError()) + L".";
+            SetWindowTextW(results, message.c_str());
+            return;
+        }
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        connection_started = true;
+        SetWindowTextW(results, L"SA-MP started for the local server. "
+            L"Connection status appears in the game.");
     }
 };
 
@@ -100,14 +203,19 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
             0, WS_EX_CLIENTEDGE);
         window->browse = window->control(WS_TABSTOP, L"BUTTON", L"&Browse…", browse_id);
         window->inspect = window->control(WS_TABSTOP, L"BUTTON", L"&Check installation", inspect_id);
+        window->port_label = window->control(0, L"STATIC", L"127.0.0.1 port");
+        window->port = window->control(WS_TABSTOP | ES_NUMBER, L"EDIT", L"7777", 0, WS_EX_CLIENTEDGE);
+        window->connect = window->control(WS_TABSTOP, L"BUTTON", L"Connect &locally", connect_id);
         window->results = window->control(WS_TABSTOP | WS_VSCROLL | ES_MULTILINE |
             ES_READONLY | ES_AUTOVSCROLL, L"EDIT",
             L"Choose a folder to check its GTA and SA-MP files.", 0, WS_EX_CLIENTEDGE);
         if (!window->label || !window->directory || !window->browse ||
-            !window->inspect || !window->results) {
+            !window->inspect || !window->port_label || !window->port || !window->connect ||
+            !window->results) {
             return -1;
         }
         SendMessageW(window->directory, EM_SETLIMITTEXT, 32767, 0);
+        SendMessageW(window->port, EM_SETLIMITTEXT, 5, 0);
         return 0;
     case WM_GETMINMAXINFO:
         reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {480, 315};
@@ -119,6 +227,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
         switch (LOWORD(wparam)) {
         case browse_id: window->choose_directory(); return 0;
         case inspect_id: window->audit(); return 0;
+        case connect_id: window->connect_local(); return 0;
         }
         break;
     case WM_DESTROY:
@@ -128,7 +237,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
     return DefWindowProcW(hwnd, message, wparam, lparam);
 }
 
-int run_launcher(HINSTANCE instance, int show) {
+int run_launcher(HINSTANCE instance, int show, PCWSTR test_directory, PCWSTR test_port) {
     const wchar_t name[] = L"SampeInstallation";
     WNDCLASSW cls{};
     cls.lpfnWndProc = window_proc;
@@ -147,6 +256,15 @@ int run_launcher(HINSTANCE instance, int show) {
     if (!hwnd) {
         return 1;
     }
+    if (test_directory) {
+        SetWindowTextW(window.directory, test_directory);
+        SetWindowTextW(window.port, test_port);
+        SendMessageW(hwnd, WM_COMMAND, MAKEWPARAM(connect_id, BN_CLICKED),
+            reinterpret_cast<LPARAM>(window.connect));
+        const bool started = window.connection_started;
+        DestroyWindow(hwnd);
+        return started ? 0 : 1;
+    }
     ShowWindow(hwnd, show);
     SetFocus(window.directory);
 
@@ -163,8 +281,20 @@ int run_launcher(HINSTANCE instance, int show) {
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
+    int argc{};
+    const auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        return 1;
+    }
+    const bool test = argc == 4 && std::wstring_view(argv[1]) == L"--connect-local";
+    if (argc != 1 && !test) {
+        LocalFree(argv);
+        return 2;
+    }
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    const auto result = run_launcher(instance, show);
+    const auto result = run_launcher(instance, show, test ? argv[2] : nullptr,
+        test ? argv[3] : nullptr);
+    LocalFree(argv);
     if (SUCCEEDED(com)) {
         CoUninitialize();
     }

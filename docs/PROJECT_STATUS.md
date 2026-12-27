@@ -1,6 +1,6 @@
 # Project status
 
-Phase 01 is complete. The independently usable installation inspector and IMG directory validator are on `feature/native-x86-foundation`. Phase 02 has recovered two archived R5-1 candidates. The approved installation still needs an original GTA 1.0 US executable and documented provenance for all three binaries. See the [20-phase roadmap](../PLANS.md).
+Phase 01 is complete. Phase 03 passed on the owner-approved local test baseline. Phase 02 release provenance still needs an original GTA 1.0 US executable and documented provenance for all three binaries. See the [20-phase roadmap](../PLANS.md).
 
 | Area | Evidence |
 |---|---|
@@ -11,7 +11,7 @@ Phase 01 is complete. The independently usable installation inspector and IMG di
 | SA-MP archive | Recovered `samp.exe` and `samp.dll` by static extraction. Both passed the x86 PE32 and executable/DLL role checks. The archived installer is unsigned and matched checksums published by two community sources. Private evidence is outside the repository. [Archive](https://github.com/Struptos/sa-mp-archive) · [SHA-256 source](https://sanandreasstories.com/community/files/file/14-sa-mp-037-r5-1/) · [Second checksum source](https://samp.romzes.com/) |
 | Assets | Synthetic IMG v2 directory tests and read-only validation of eight supplied IMG archives passed, covering 21,058 entries. Model, texture, collision payloads and in-game loading are untested. |
 | Windows | Local build, automated tests, and a hidden launcher startup smoke test passed on Windows 11 build 22631. Interactive UI and the mandatory Windows runtime matrix remain open. |
-| Multiplayer | Game startup, direct connection, server browsing, and runtime fixes remain unverified. |
+| Multiplayer | On Windows 11 build 22631, the original launcher and Enhanced's Connect locally command each completed two joins and two observed disconnects against one loopback-only open.mp v1.6.7.3218 server per run. The second join in each run verified reconnect. The original R5-1 DLL was observed loaded in each game process. The staged GTA executable was the owner-approved modified build, with hashes rechecked after testing. |
 | CI | Debug, Release, and RelWithDebInfo each passed the build, CTest, and native PE32 audit in [GitHub Actions](https://github.com/SSamanAbbasi/SA-MP-Enhanced/actions/runs/52096746889) for foundation commit `8da73b0`. |
 | Delivery | Installer, rollback, performance baseline, and release artifacts remain open. |
 

@@ -1,6 +1,8 @@
 # SA-MP Enhanced roadmap
 
-Work through the phases in order. Record the evidence for each exit criterion in
+Work through the phases in order. A separately approved local test baseline may
+be used to gather evidence for a later phase while original-release verification
+remains open. Record the evidence for each exit criterion in
 the [project status](docs/PROJECT_STATUS.md) before beginning the next phase.
 Phases with unmet dependencies stay open. See [next actions](docs/NEXT_ACTIONS.md)
 for the current work.

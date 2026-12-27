@@ -4,4 +4,8 @@
 
 1. Locate a legally supplied, unmodified GTA San Andreas 1.0 US executable from original media and verify its version and provenance.
 2. Review the archived R5-1 candidates and their recorded source evidence. When all three originals have established provenance, record approved hashes privately and verify the test installation with the approved manifest.
-3. Repeat verification before and after the controlled launch in Phase 03.
+3. Rerun the Phase 03 loopback tests on the original release baseline after provenance verification.
+
+## Phase 04
+
+On a clean Windows 7 SP1 x86 system, verify Enhanced startup, installation selection, and a loopback connection with the approved installation. The existing Phase 03 results apply to the Windows 11 test host.

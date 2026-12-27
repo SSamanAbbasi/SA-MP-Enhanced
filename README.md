@@ -2,7 +2,7 @@
 
 SA-MP Enhanced is an unofficial Windows project for GTA San Andreas 1.0 US and original SA-MP 0.3.7-R5-1. Its planned scope covers a native x86 launcher, server browsing, game compatibility fixes, and asset diagnostics.
 
-The development build checks installation files and validates IMG v2 archive directories. See [project status](docs/PROJECT_STATUS.md) for what has been verified.
+The development build checks installation files, connects to local test servers, and validates IMG v2 archive directories. See [project status](docs/PROJECT_STATUS.md) for what has been verified.
 
 ## Build and run
 
@@ -16,3 +16,11 @@ Use Visual Studio 2022 Build Tools with MSVC 14.44 x86, Windows SDK 10.0.19041.0
 ```
 
 In the launcher, select the GTA folder to see which GTA and SA-MP binaries are present and whether their headers match the expected architecture.
+
+## Local test connection
+
+Select the installation already configured in the original SA-MP launcher. Enter
+the server port and choose **Connect locally**. Enhanced opens the original
+`samp.exe` with the address `127.0.0.1:<port>` and the game displays connection
+status. Enhanced uses the existing SA-MP nickname and leaves user settings to
+the original launcher.
